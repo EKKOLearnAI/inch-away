@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
 import { monitorSound } from '../game/shared/check-audio.mjs';
-import { itinerary } from '../game/journey/segments.js';
+import { itinerary } from '../game/journey/segments.ts';
 
 async function accelerate(page, mobile) {
   if (!mobile) {

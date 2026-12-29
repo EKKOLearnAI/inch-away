@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { section } from '../segment-03/src/route.js';
-import { blockedBy, destination, exitZ, handoff, lane, start } from './src/route.js';
-import { falls } from './src/path.js';
+import { section } from '../segment-03/src/route.ts';
+import { blockedBy, destination, exitZ, handoff, lane, start } from './src/route.ts';
+import { falls } from './src/path.ts';
 const { chromium } = createRequire(new URL('../segment-02/package.json', import.meta.url))('playwright-core');
 
 assert.equal(start.z, -1444);

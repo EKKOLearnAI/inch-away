@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { start, section, stationTurn, colS, exitZ, destination, snowStart, snowEnd } from './src/route.js';
-import { handoff } from '../segment-02/src/route.js';
+import { start, section, stationTurn, colS, exitZ, destination, snowStart, snowEnd } from './src/route.ts';
+import { handoff } from '../segment-02/src/route.ts';
 const { chromium } = createRequire(new URL('../segment-02/package.json', import.meta.url))('playwright-core');
 
 assert.equal(start, handoff);

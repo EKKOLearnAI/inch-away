@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { coastSegment, lane, sand, exitZ } from './src/route.js';
-import { surfLevel } from './src/surf.js';
+import { coastSegment, lane, sand, exitZ } from './src/route.ts';
+import { surfLevel } from './src/surf.ts';
 const { chromium } = createRequire(new URL('../segment-02/package.json', import.meta.url))('playwright-core');
 
 assert.equal(coastSegment.handoff.x, lane(coastSegment.handoff.z));

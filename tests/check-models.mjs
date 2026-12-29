@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
 import { registry } from '../game/model-library/registry.js';
-import { itinerary } from '../game/journey/segments.js';
+import { itinerary } from '../game/journey/segments.ts';
 
 async function checkCatalog(page) {
   const entries = await page.evaluate(() =>
@@ -28,7 +28,7 @@ async function checkCatalog(page) {
   assert.deepEqual(missing, [], '所有造型须登记真实的源码路径');
   for (const [id, meta] of Object.entries(registry)) {
     assert.ok(
-      entries.some((m) => m.modelId === id && m.source === 'game/model-library/models/' + id + '.js'),
+      entries.some((m) => m.modelId === id && m.source === 'game/model-library/models/' + id + '.ts'),
       meta.name,
     );
   }
@@ -76,7 +76,7 @@ async function checkTrees(page) {
     const trees = new Set(['oak', 'willow', 'cherry', 'birch']);
     const samples = new Map();
     for (const item of models) {
-      if (!item.source.endsWith('/broadleaf.js')) continue;
+      if (!item.source.endsWith('/broadleaf.ts')) continue;
       for (const version of item.versions) {
         const part = version.parts?.[0];
         if (part) samples.set(part.geometry.index, part.geometry.attributes.position);
@@ -159,7 +159,7 @@ async function checkRender(page, count) {
 async function checkAdjust(page) {
   await page.fill('#model-query', '不存在的模型');
   await page.click('.no-models button');
-  await page.fill('#model-query', 'overlook-bench.js');
+  await page.fill('#model-query', 'overlook-bench.ts');
   assert.equal(await page.textContent('#model-title'), '观景长椅');
   await page.selectOption('#model-part', '0');
   await page.selectOption('#model-part', '-1');

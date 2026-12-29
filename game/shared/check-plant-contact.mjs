@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { MeshBasicMaterial } from 'three';
-import { brushPlants, flexible } from './plant-contact.js';
+import { brushPlants, flexible } from './plant-contact.ts';
 
 export function checkPlantContact() {
   const shader = { uniforms: {}, vertexShader: '#include <project_vertex>' };

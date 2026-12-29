@@ -1,9 +1,9 @@
 import { checkForestSound, checkRecording, monitorSound } from '../shared/check-audio.mjs';
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
-import { drive, startRide, blockedBy } from './src/drive.js';
+import { drive, startRide, blockedBy } from './src/drive.ts';
 
-import { routeLength, entryZ, exitZ, handoff, previewEndZ } from './src/route.js';
+import { routeLength, entryZ, exitZ, handoff, previewEndZ } from './src/route.ts';
 assert.ok(routeLength() >= 4 * routeLength(entryZ, -12.6));
 assert.ok(routeLength(8.7, exitZ) >= 4 * routeLength(8.7, -12.6));
 const tick = (r, overrides = {}, obstacles = []) =>

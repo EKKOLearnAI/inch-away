@@ -1,10 +1,10 @@
 import { checkPlantContact } from '../shared/check-plant-contact.mjs';
-import { section, colS, side } from '../segment-03/src/route.js';
-import { bendStart } from './src/pass.js';
+import { section, colS, side } from '../segment-03/src/route.ts';
+import { bendStart } from './src/pass.ts';
 import { checkForestSound, checkRecording, monitorSound } from '../shared/check-audio.mjs';
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
-import { drive, startRide, blockedBy } from './src/drive.js';
+import { drive, startRide, blockedBy } from './src/drive.ts';
 import {
   birdLevel,
   waterfallLevel,
@@ -18,7 +18,7 @@ import {
   previewEndZ,
   lane,
   laneYaw,
-} from './src/route.js';
+} from './src/route.ts';
 
 checkPlantContact();
 

@@ -16,7 +16,7 @@ const {
   nodePaths: ['./node_modules'],
   // 让分集和 shared 从同一处解析 Three.js，避免重复打入网页端依赖。
   alias: { three: 'three' },
-  entryPoints: ['src/main.js'],
+  entryPoints: ['src/main.ts'],
   define: { __APP_SHELL__: 'false' },
   minify: true,
   bundle: true,

@@ -27,4 +27,4 @@ Object.assign(window, {
 });
 
 // 游戏启动时立即读取资源，必须在赋值之后再加载。
-void import('../game/journey/main.js');
+void import('../game/journey/main.ts');

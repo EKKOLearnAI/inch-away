@@ -1,11 +1,11 @@
 import { checkForestSound, checkRecording, monitorSound } from '../shared/check-audio.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
-import { section, colS, exitZ as endZ } from '../segment-03/src/route.js';
-import { startZ, handoff } from './src/route.js';
-import { exitZ as forestExit } from '../segment-01/src/route.js';
-import { createItinerary, itinerary, segments } from '../journey/segments.js';
-import { localPoint, crossGate } from '../journey/passage.js';
+import { section, colS, exitZ as endZ } from '../segment-03/src/route.ts';
+import { startZ, handoff } from './src/route.ts';
+import { exitZ as forestExit } from '../segment-01/src/route.ts';
+import { createItinerary, itinerary, segments } from '../journey/segments.ts';
+import { localPoint, crossGate } from '../journey/passage.ts';
 
 assert.equal(forestExit, startZ);
 const meadow = itinerary.list[1].start;

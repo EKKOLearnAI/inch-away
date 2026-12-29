@@ -5,11 +5,13 @@
   "scripts": {
     "dev": "vite",
     "check:models": "node scripts/check-model-policy.mjs",
-    "build": "npm run check:models && tsc --project src --noEmit && vite build",
+    "typecheck": "tsc -b src",
+    "build": "npm run check:models && npm run typecheck && vite build",
     "preview": "vite preview",
     "setup:offline": "npm ci --prefix game/segment-01 --include=dev && npm ci --prefix game/segment-02 --include=dev",
-    "build:offline": "npm run check:models && npm run build:journey --prefix game/segment-02",
-    "test": "npm run check:models && npm run test:journey --prefix game/segment-02",
+    "build:offline": "npm run check:models && npm run typecheck && npm run build:journey --prefix game/segment-02",
+    "test:performance": "node --test tests/check-performance.ts",
+    "test": "npm run check:models && npm run typecheck && npm run test:performance && npm run test:journey --prefix game/segment-02",
     "test:models": "npm run build && npm run build:offline && node tests/check-models.mjs",
     "sync": "npm run build && cap sync",
     "android:debug": "npm run build && cap sync android && sh scripts/android-debug.sh",
@@ -29,6 +31,7 @@
   "devDependencies": {
     "@capacitor/cli": "9.2.1",
     "@types/node": "24.19.4",
+    "@types/three": "0.160.0",
     "playwright-core": "1.66.1",
     "typescript": "5.9.3",
     "vite": "8.4.2"

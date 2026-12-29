@@ -73,7 +73,7 @@ const names = new Set();
 for (const [id, { name, category }] of Object.entries(registry)) {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) || !name || !category || names.has(name))
     errors.push('模型登记重复或不完整 ' + id);
-  if (!factories.has(id)) errors.push('缺少模型生成文件 ' + models + id + '.js');
+  if (!factories.has(id)) errors.push('缺少模型生成文件 ' + models + id + '.ts');
   names.add(name);
 }
 if (errors.length) {

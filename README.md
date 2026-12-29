@@ -2,7 +2,7 @@
 
 驾驶小黄车，从林间树屋一路穿过山脊、雪林和奇幻森林，抵达珠光海岸。五段路共用一辆车，支持选段和四座传送门双向通行。
 
-Web、iPhone 和 Android 共用一套 Three.js 游戏。Vite 构建网页，Capacitor 将网页与资源放进本地应用包，启动游戏无需连接开发服务器。原有的单文件离线版继续由 esbuild 构建。标签 `baseline-5` 保存重构前的五段版本。
+Web、iPhone 和 Android 共用一套用 TypeScript 编写的 Three.js 游戏。Vite 构建网页，Capacitor 将网页与资源放进本地应用包，启动游戏无需连接开发服务器。原有的单文件离线版继续由 esbuild 构建。标签 `baseline-5` 保存重构前的五段版本。
 
 ## 本地试玩
 
@@ -27,6 +27,8 @@ npm run dev
 
 | 命令 | 用途 |
 | --- | --- |
+| `npm run typecheck` | 检查游戏、平台、构建配置和 TypeScript 测试 |
+| `npm run test:performance` | 检查行驶帧率变化、停车时分辨率恢复和跨段地形分批加载 |
 | `npm run check:models` | 检查新模型的存放路径和登记信息，网页和离线构建均会执行 |
 | `npm run test:models` | 构建网页和离线版，检查所有造型的渲染、调整保存及触屏操作 |
 | `npm run build` | 检查 TypeScript，生成可部署的网页目录 `dist/` |
@@ -65,7 +67,15 @@ npm test
 - `setup:offline` 安装分集锁文件指定的依赖，首次使用或锁文件变更时运行。单独重建连续版用 `npm run build:offline`。默认测试重建离线连续版，检查五段驾驶、传送门双向通行、选段和镜头。
 - 移动端手测时，断开开发服务器，确认能进入树屋起点、选到海岸、按住油门行驶并切后台。恢复后车辆应停稳，按键应复位。Android 返回键先收起选段或天气面板。发布前需在真机上复测冷启动、低内存、雪地、浅滩、穿门、横竖屏和音频中断。
 
+## 行驶性能
+
+行驶时以 60 FPS 为目标。林间小憩、雪地和奇幻森林根据最近约 0.65 秒的实际帧率调整内部分辨率，低于 54 FPS 时分两档降低，持续稳定后逐档回升。停车、切换路段和录制取景恢复原有尺寸。奇幻森林行驶吃紧时可复用上一帧的阴影，转向或日照变化时立即刷新。选段后先显示已有地形，优先补齐车旁细节。
+
+要测量真实帧率，请先安装离线依赖，再运行 `npm run profile:journey --prefix game/segment-02 -- --quick`。使用同一设备、窗口尺寸和天气比较结果。浏览器模拟触控只能验证交互。
+
 ## 代码入口
+
+游戏模块统一使用 `.ts`，相对导入带扩展名，方便 Node.js 24 在离线构建和测试时直接读取。网页和离线构建都会先执行类型检查。平台层使用严格设置，游戏层暂时允许隐式 `any` 并关闭严格空值检查。模型登记表保留在 [registry.js](game/model-library/registry.js)，由 TypeScript 一并检查。构建和浏览器测试脚本可继续使用 `.mjs`。
 
 - `src/main.ts` 初始化贴图、缩略图和鸟鸣，`src/platform.ts` 管理前后台状态和 Android 返回键。默认的离线构建排除平台逻辑。
 - 游戏源码在 [game](game/) 下。[journey](game/journey/) 负责连续驾驶，[shared](game/shared/) 存放通用模块。五个分集目录从 `segment-01` 到 `segment-05`，与网址中的选段编号一致。

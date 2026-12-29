@@ -25,7 +25,8 @@ for (const [key, file] of Object.entries(sources)) {
 const {
   outputFiles: [js],
 } = await build({
-  entryPoints: ['main.js'],
+  absWorkingDir: fileURLToPath(new URL('.', import.meta.url)),
+  entryPoints: ['main.ts'],
   nodePaths: ['../segment-02/node_modules'],
   alias: { three: 'three' },
   bundle: true,

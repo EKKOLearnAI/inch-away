@@ -24,9 +24,9 @@
 
 ## 重新构建与测试
 
-[站前缓坡](src/pass.js)连接[第三段山路](../segment-03/src/route.js)，[站房地基和草坡](src/summit.js)与车轮使用同一套[地形高度](src/ground.js)。[林间邮局](../shared/post-office.js)在两个分集共用，和[圆顶气象站](src/observatory.js)共用[建筑构件](../shared/architecture.js)。三集使用[共用车模](../shared/beetle.js)、[车窗](../shared/glazing.js)和[驾驶模型](../shared/motion.js)。
+[站前缓坡](src/pass.ts)连接[第三段山路](../segment-03/src/route.ts)，[站房地基和草坡](src/summit.ts)与车轮使用同一套[地形高度](src/ground.ts)。[林间邮局](../shared/post-office.ts)在两个分集共用，和[圆顶气象站](src/observatory.ts)共用[建筑构件](../shared/architecture.ts)。三集使用[共用车模](../shared/beetle.ts)、[车窗](../shared/glazing.ts)和[驾驶模型](../shared/motion.ts)。
 
-远山和湖盆共用[地形高度](src/highlands.js)，[山谷场景](src/alpine.js)绘制雪线和山体，[林带与岩块](src/foothills.js)沿坡面分布。[湖面](src/lakes.js)按水深混合浅滩和深水色，通过镜像相机反射对岸景物，用风纹扰动倒影。[天空](src/sky.js)单独着色，[景深](src/cinema.js)主要保留在近景。调整植被时，可用 `npm test` 检查草甸、湖边、风机和观景台附近连续机位的彩色亮点。
+远山和湖盆共用[地形高度](src/highlands.ts)，[山谷场景](src/alpine.ts)绘制雪线和山体，[林带与岩块](src/foothills.ts)沿坡面分布。[湖面](src/lakes.ts)按水深混合浅滩和深水色，通过镜像相机反射对岸景物，用风纹扰动倒影。[天空](src/sky.ts)单独着色，[景深](src/cinema.ts)主要保留在近景。调整植被时，可用 `npm test` 检查草甸、湖边、风机和观景台附近连续机位的彩色亮点。
 
 ```sh
 npm ci --include=dev

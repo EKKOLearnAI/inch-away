@@ -10,7 +10,7 @@ const sounds = {
   birds: 'data:audio/mp4;base64,' + (await readFile('src/birds.m4a')).toString('base64'),
 };
 if (journey) {
-  const { itinerary } = await import('../journey/segments.js');
+  const { itinerary } = await import('../journey/segments.ts');
   for (const { id } of itinerary.list) {
     if (id === '05' && (fourth || landscape)) continue;
     const image = await readFile('../journey/views/' + id + '.jpg');
@@ -30,7 +30,7 @@ const {
   nodePaths: ['./node_modules'],
   // Resolve imports from both episode folders against a single Three.js installation.
   alias: { three: 'three' },
-  entryPoints: [journey ? '../journey/main.js' : 'src/main.js'],
+  entryPoints: [journey ? '../journey/main.ts' : 'src/main.ts'],
   define: {
     __APP_SHELL__: 'false',
     __LANDSCAPE__: String(landscape),

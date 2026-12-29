@@ -1,10 +1,12 @@
+import { fileURLToPath } from 'node:url'
 import { build } from '../segment-02/node_modules/esbuild/lib/main.js'
 import { chromium } from '../segment-02/node_modules/playwright-core/index.mjs'
 import assert from 'node:assert/strict'
 const {
   outputFiles: [js],
 } = await build({
-  entryPoints: ['plants.js'],
+  absWorkingDir: fileURLToPath(new URL('.', import.meta.url)),
+  entryPoints: ['plants.ts'],
   nodePaths: ['../segment-02/node_modules'],
   bundle: true,
   write: false,

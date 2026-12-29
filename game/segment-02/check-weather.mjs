@@ -1,9 +1,9 @@
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
-import { narrowing, section } from '../segment-03/src/route.js';
-import { blockedBy } from '../segment-03/src/drive.js';
-import { summitStart, station } from './src/pass.js';
-import { settle, surface } from '../shared/accumulation.js';
+import { narrowing, section } from '../segment-03/src/route.ts';
+import { blockedBy } from '../segment-03/src/drive.ts';
+import { summitStart, station } from './src/pass.ts';
+import { settle, surface } from '../shared/accumulation.ts';
 
 // Snow depth follows simulated time even if the rendering rate changes.
 function pack(fps, intensity, wind = 3) {

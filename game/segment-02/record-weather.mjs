@@ -34,7 +34,7 @@ try {
   const synth = await build({
     stdin: {
       contents:
-        "export {weatherSound} from '../shared/weather-sound.js'; export {motor,mountainWind} from './src/sound.js';",
+        "export {weatherSound} from '../shared/weather-sound.ts'; export {motor,mountainWind} from './src/sound.ts';",
       resolveDir: root,
     },
     format: 'iife',
