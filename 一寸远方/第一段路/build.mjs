@@ -14,6 +14,8 @@ const {
   outputFiles: [bundle],
 } = await build({
   nodePaths: ['./node_modules'],
+  // 让分集和 shared 从同一处解析 Three.js，避免重复打入网页端依赖。
+  alias: { three: 'three' },
   entryPoints: ['src/main.js'],
   minify: true,
   bundle: true,
