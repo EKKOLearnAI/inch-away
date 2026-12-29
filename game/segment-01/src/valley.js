@@ -1,3 +1,4 @@
+import { flexible } from '../../shared/plant-contact.js';
 import { plantBatch, vergePlants } from '../../shared/roadside.js';
 import { vergeStones } from '../../shared/stone.js';
 import { outdoorMaterial, outdoorSurfaces } from '../../shared/outdoor.js';
@@ -47,6 +48,7 @@ function verge(scene, maps, obstacles, endZ) {
         rand(-0.44, 0.45),
       );
   });
+  flexible(shrub.material);
   const fern = plantShape((g) => {
     for (let i = 0; i < 6; i++) g.fern(0, 0, 0, (TAU * i) / 6, rand(0.79, 1.35), rand(0.5, 0.91));
   });

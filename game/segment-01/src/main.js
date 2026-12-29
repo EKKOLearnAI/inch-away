@@ -1,3 +1,4 @@
+import { brushPlants } from '../../shared/plant-contact.js';
 import { sceneFps } from '../../shared/frames.js';
 import { powder } from '../../segment-03/src/powder.js';
 import { createWeather } from '../../shared/weather.js';
@@ -85,6 +86,7 @@ async function init() {
     } else followSun(car.position, false);
     if (ride) scene.userData.sails.rotation.z -= dt * 0.42;
     else scene.userData.sails.rotation.z = 0;
+    const bending = brushPlants(car, dt);
     car.updateSnow();
     snow.update(ride, dt);
     const wakes = updateWater(ride, dt);
@@ -93,7 +95,7 @@ async function init() {
     car.reflect(renderer, dt);
     mirror.update();
     render(focus);
-    return sceneFps(activeSky, weather.precipitating || wakes || flowing);
+    return sceneFps(activeSky, bending || weather.precipitating || wakes || flowing);
   }
   const state = controls(el, compose, capture, obstacles);
   // Static compositions are only used by the offline image exporter.

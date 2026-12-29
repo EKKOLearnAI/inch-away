@@ -1,3 +1,4 @@
+import { flexible } from '../../shared/plant-contact.js';
 import { shoreFade, batchRange } from './visibility.js';
 import * as T from 'three';
 import { group, mesh, col, rand, setSeed, TAU, pick } from '../../shared/lib.js';
@@ -30,6 +31,7 @@ export function shoreline(scene, car, mirror, obstacles, renderer, camera) {
     matte = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.64 });
   const glass = shoreFade(beachGlass(grain), station, 42, 75);
   const small = shoreFade(matte.clone(), station, 35, 62);
+  const petals = flexible(shoreFade(matte.clone(), station, 35, 62));
   const arch = mesh(root, archShell(), pearl, lane(-archS), 0.14, -archS);
   arch.name = '珍珠母螺拱';
   arch.layers.enable(1);
@@ -254,7 +256,7 @@ export function shoreline(scene, car, mirror, obstacles, renderer, camera) {
       place(
         '沙丘野花',
         blooms[kind],
-        small,
+        petals,
         s,
         u,
         y - 0.029,
@@ -333,7 +335,7 @@ export function shoreline(scene, car, mirror, obstacles, renderer, camera) {
       if (tree) items.layers.enable(1);
       else items.layers.set(2);
       // Palms and large shells keep their silhouettes at every distance.
-      if (material === small || material === glass)
+      if (material === small || material === petals || material === glass)
         pods.push(batchRange(items, material === glass ? 75 : 62));
     }
   }

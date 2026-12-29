@@ -1,4 +1,6 @@
+import { flexible } from '../../shared/plant-contact.js';
 import { vergePlants } from '../../shared/roadside.js';
+import { cairns, nearCairn } from './cairns.js';
 import { vergeStones } from '../../shared/stone.js';
 import { outdoorMaterial } from '../../shared/outdoor.js';
 import { narrowing } from '../../segment-03/src/route.js';
@@ -16,7 +18,6 @@ import {
   group,
   box,
   rod,
-  ball,
   batch,
   setSeed,
   smooth,
@@ -99,17 +100,32 @@ class FloraBuilder {
     }
   }
   stem(a, b, r, c) {
-    const o = this.p.length / 3;
-    for (const [x, y, z] of [a, b])
-      for (let i = 0; i < 3; i++)
+    const tip = (this.tips ??= []);
+    // Finish the previous flower head before starting another stalk.
+    if (this.head) this.finishHead();
+    this.head = b;
+    for (let ring = 0; ring <= 6; ring++) {
+      const t = ring / 6;
+      const [x, y, z] = a.map((v, i) => T.MathUtils.lerp(v, b[i], t));
+      const o = this.p.length / 3;
+      for (let i = 0; i < 3; i++) {
         this.v(x + r * Math.cos((i * TAU) / 3), y, z + r * Math.sin((i * TAU) / 3), c, 1);
-    for (let i = 0; i < 3; i++) {
-      const j = (i + 1) % 3;
-      this.i.push(o + i, o + j, o + j + 3, o + i, o + j + 3, o + i + 3);
+        tip.push(...b, t);
+        if (!ring) continue;
+        const j = (i + 1) % 3;
+        this.i.push(o + i - 3, o + j - 3, o + j, o + i - 3, o + j, o + i);
+      }
     }
+  }
+  finishHead() {
+    while (this.tips.length / 4 < this.p.length / 3) this.tips.push(...this.head, 1);
   }
   build(windUniform) {
     const g = geometry(this.p, this.i, this.c);
+    if (this.head) {
+      this.finishHead();
+      g.setAttribute('stemTip', new T.Float32BufferAttribute(this.tips, 4));
+    }
     const m = mat(0xffffff, 0.84, 0, { vertexColors: true, side: T.DoubleSide });
     m.onBeforeCompile = (s) => {
       s.uniforms.uWind = windUniform;
@@ -142,6 +158,7 @@ class FloraBuilder {
         `,
       );
     };
+    if (this.head) flexible(m, true);
     outdoorMaterial(m, 'leaf');
     return { geometry: g, material: m };
   }
@@ -153,7 +170,7 @@ function makeShape(draw, windUniform) {
   return b.build(windUniform);
 }
 
-const scatter = vergePlants(height, lane);
+const scatter = vergePlants(height, lane, nearCairn);
 
 function nearFord(z) {
   for (const [at, , , h] of roadPools) {
@@ -225,6 +242,7 @@ export function meadow(scene, maps, obstacles, startZ = Infinity) {
   const uWind = { value: 0 };
 
   const { tuft, shrub, bloom } = meadowSpecies(uWind);
+  flexible(shrub.material);
 
   // Fallen autumn leaf (forest section)
   const leafShape = makeShape((g) => {
@@ -355,7 +373,6 @@ export function meadow(scene, maps, obstacles, startZ = Infinity) {
   const darkWood = mat(0x9a754e, 0.86, 0, { map: maps.rough_wood_diff });
   const paintWhite = mat(0xf6f3ea, 0.55);
   const paintRed = mat(0xd94326, 0.48);
-  const cairnMat = mat(0xa8a79c, 0.92, 0, { map: maps.mossy_rock_diff });
 
   const structures = group(scene);
 
@@ -398,27 +415,8 @@ export function meadow(scene, maps, obstacles, startZ = Infinity) {
     }
   }
 
-  // 3. Stacked alpine stone cairns (垒石路标) at key viewpoints
-  for (const [s, side] of [
-    [226, 1],
-    [348, -1],
-    [474, 1],
-    [614, -1],
-    [744, 1],
-  ]) {
-    const z = -s;
-    const x = lane(z) + side * (Math.abs(s - overlookS) < 12 ? 4.4 : 3.25);
-    const y = height(x, z);
-    const c = group(structures, x, y, z);
-    let cy = 0.08;
-    for (let k = 0; k < 5; k++) {
-      const r = 0.44 - k * 0.068;
-      const h = 0.16 - k * 0.014;
-      ball(c, cairnMat, rand(-0.03, 0.03), cy + h * 0.5, rand(-0.03, 0.03), r, h, r * rand(0.88, 1.12), 10);
-      cy += h * 1.48;
-    }
-    obstacles.push({ x, z, r: 0.48, top: y + cy, name: '垒石路标' });
-  }
+  // 3. Hand-stacked markers along the ridge.
+  cairns(structures, maps, obstacles, localPatches);
 
   // 4. Mountain Ridge Overlook bench & altitude sign at s = 618 (best 360° pause spot!)
   const ovZ = -overlookS;
@@ -622,7 +620,7 @@ export function shortGrass(wind) {
       `,
       );
   };
-  return { geometry: g, material: m };
+  return { geometry: g, material: flexible(m) };
 }
 
 function grassPatches(scene, wind, localPatches) {

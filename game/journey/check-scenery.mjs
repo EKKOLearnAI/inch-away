@@ -76,6 +76,27 @@ try {
     const calm = sample(0),
       breeze = sample(12);
     if (calm === breeze || sample(0) !== calm) throw Error('风速调节或复位异常');
+    // Check the live shader input as well as the offline simulation.
+    const x = road.lane(-265) + 2.1;
+    setPose(x, -265, 0);
+    let contact, blossoms = 0;
+    scene.traverseVisible((mesh) => {
+      if (!mesh.material?.userData.flexible || !mesh.isInstancedMesh) return;
+      const { position, stemTip } = mesh.geometry.attributes;
+      if (stemTip) {
+        if (stemTip.count !== position.count || !stemTip.array.every(Number.isFinite))
+          throw Error('花茎与花头的连接数据异常');
+        blossoms++;
+      }
+      const uniforms = renderer.properties.get(mesh.material).uniforms;
+      if (uniforms?.brushField) contact = uniforms;
+    });
+    if (!contact || !blossoms) throw Error('花草未接入车辆接触场');
+    const field = contact.brushField.value.image;
+    if (!field.data.some(Boolean)) throw Error('车身没有压弯花草');
+    journey.state.ride.z -= 0.08;
+    drawFrame(0.04);
+    if (contact.brushCenter.value.y !== journey.state.ride.z) throw Error('车辆接触位置未更新');
     return {
       types: [...rocks],
       contacts: contacts.size,

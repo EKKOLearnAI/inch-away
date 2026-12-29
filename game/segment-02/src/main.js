@@ -1,3 +1,4 @@
+import { brushPlants } from '../../shared/plant-contact.js';
 import { sceneFps } from '../../shared/frames.js';
 import { createWeather } from '../../shared/weather.js';
 import { powder } from '../../segment-03/src/powder.js';
@@ -116,6 +117,7 @@ async function init() {
     }
     const wakes = updateWater(ride, dt);
     showPass(zPos, dt, car, ride);
+    const bending = brushPlants(car, dt);
     car.updateSnow();
     snow.update(ride, dt);
     const focus = orbitCamera(camera, car, view, obstacles, undefined, dt);
@@ -124,7 +126,7 @@ async function init() {
     mirror.update();
     render(focus, open);
     // Keep the ambient alpine breeze/turbines alive once out of the sheltered forest, or while wakes settle.
-    return sceneFps(activeSky || open > 0.08, weather.precipitating || wakes || -zPos > 1150);
+    return sceneFps(activeSky || open > 0.08, bending || weather.precipitating || wakes || -zPos > 1150);
   }
 
   const state = controls(el, compose, capture, obstacles, __THIRD__ ? { third: true } : null);

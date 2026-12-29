@@ -1,3 +1,4 @@
+import { brushPlants } from '../shared/plant-contact.js';
 import { shoreline } from '../segment-05/src/coast.js';
 import { portals } from './portals.js';
 import { enchantedForest } from '../segment-04/src/forest.js';
@@ -201,6 +202,7 @@ async function init() {
     highlands.visible = s > 144 && s < 1610;
     camera.far = beach ? 620 : 67 + (1720 - 67) * smooth(158, 224, s) * (1 - enclosed) + 23 * enclosed;
     car.park(x, z, yaw, snow.support);
+    const bending = brushPlants(car, dt);
     car.motion(distance, steer, brake);
     shadow(x, z, yaw, car.wheelOffset);
     const windmill = Math.abs(s - 82.4) < 14;
@@ -234,7 +236,7 @@ async function init() {
     render(focus, open, dt, ride.speed);
     return sceneFps(
       activeSky || open > 0.08,
-      portalActive || weather.precipitating || wet || flowing || windmill || s > 1150,
+      portalActive || bending || weather.precipitating || wet || flowing || windmill || s > 1150,
     );
   }
 

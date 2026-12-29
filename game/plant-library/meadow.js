@@ -318,6 +318,7 @@ export function daisies(k) {
       )
     else
       bloom(k, top, up, r(0.092, 0.147), Math.floor(r(15, 23)), ink(0xfff4de, 0xffddd7, r()), r(-0.22, 0.14))
+    k.markStem(top)
   }
 }
 export function sorrel(k) {

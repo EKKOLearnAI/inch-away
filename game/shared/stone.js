@@ -135,6 +135,11 @@ export function spur(seed, n) {
 // Triplanar mineral colours have a fixed scale even for nonuniform instances.
 // The second, finer octave and cleft shadows fade before becoming sub-pixel.
 export function stoneFinish(maps, kind = 'granite') {
+  // Cairns get their mineral colour from individual blocks. Keep the
+  // triplanar grain and fine normal detail without painting moss over it.
+  const finish = kind === 'cairn'
+    ? 'vec3(.021+.71*dot(exposed,vec3(.28,.54,.18))+.091*grain)'
+    : 'mix(exposed,lichen*(.35+3.*grain),plants*(1.-cold))';
   const rib = kind === 'rib',
     damp = kind === 'forest' || kind === 'creek';
   const m = mat(0xffffff, kind === 'creek' ? 0.56 : 0.91, 0, { vertexColors: true });
@@ -182,7 +187,7 @@ export function stoneFinish(maps, kind = 'granite') {
         vec3 exposed=mix(dry,slate,cold)*(.38+.49*stains+2.19*flecks.g)*(1.-.32*split)*recess;
         float plants=smoothstep(.82,1.21,stains*.61+.49*faceN.y+flecks.g+grain*.67+${damp ? '.28' : '0.'});
         vec3 lichen=mix(vec3(.032,.04,.014),vec3(.175,.181,.059),quartz);
-        vec3 base=mix(exposed,lichen*(.35+3.*grain),plants*(1.-cold));
+        vec3 base=${finish};
         float frost=faceN.y+.59*(flecks.g-.13)+.58*(grain-.126)+.23*vBed+.21*(stains-.5);
         float mantle=cold*smoothstep(.45,.73,frost)*smoothstep(-.16,.31,vBed+.17*faceN.y);
         base*=.81+.32*smoothstep(-.37,.66,vBed);

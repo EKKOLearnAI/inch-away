@@ -132,6 +132,7 @@ export class Surface {
       ['uv', this.uv, 2],
     ])
       g.setAttribute(name, new T.Float32BufferAttribute(arr, size))
+    if (this.tips) g.setAttribute('stemTip', new T.Float32BufferAttribute(this.tips, 4))
     if (this.cover) g.setAttribute('mossCover', new T.BufferAttribute(this.cover, 1))
     g.setIndex(this.i)
     g.computeVertexNormals()
@@ -172,6 +173,17 @@ export function plantKit(materials, seed, detail = true, road = false) {
     if (!surfaces.has(name)) surfaces.set(name, new Surface(road))
     return surfaces.get(name)
   }
+  // Retain the attachment of each roadside flower across its material layers.
+  function markStem(top) {
+    if (!road) return
+    for (const [name, s] of surfaces) {
+      const tips = (s.tips ??= [])
+      for (let i = tips.length / 4; i < s.p.length / 3; i++) {
+        const t = name === 'leaf' ? max(0, min(1, s.p[3 * i + 1] / top.y)) : 1
+        tips.push(top.x, top.y, top.z, t)
+      }
+    }
+  }
   function finish() {
     for (const [name, s] of surfaces) {
       if (!s.p.length) continue
@@ -182,5 +194,5 @@ export function plantKit(materials, seed, detail = true, road = false) {
     }
     return root
   }
-  return { root, layer, r: rng(seed), detail, road, finish }
+  return { root, layer, r: rng(seed), detail, road, markStem, finish }
 }

@@ -1,3 +1,4 @@
+import { checkPlantContact } from '../shared/check-plant-contact.mjs';
 import { section, colS, side } from '../segment-03/src/route.js';
 import { bendStart } from './src/pass.js';
 import { checkForestSound, checkRecording, monitorSound } from '../shared/check-audio.mjs';
@@ -7,6 +8,7 @@ import { drive, startRide, blockedBy } from './src/drive.js';
 import {
   birdLevel,
   waterfallLevel,
+  windTurbines,
   treelineGateS,
   routeLength,
   startZ,
@@ -17,6 +19,8 @@ import {
   lane,
   laneYaw,
 } from './src/route.js';
+
+checkPlantContact();
 
 // Keep the full alpine route independent of the car's cruising speed.
 const totalLength = routeLength(startZ, exitZ);
@@ -244,6 +248,68 @@ try {
   });
   await alpine.goto(new URL('./index.html?capture', import.meta.url).href);
   await alpine.waitForFunction(() => window.sceneReady, null, { timeout: 25000 });
+  // Test each corner, including the downhill side, and keep the door clear.
+  const turbines = await alpine.evaluate(() => {
+    const { scene, height } = episode;
+    return scene.getObjectsByProperty('name', '风机基座').map((pad) => {
+      const { position } = pad.geometry.attributes;
+      const point = pad.position.clone();
+      for (let i = 0; i < position.count; i++) {
+        pad.localToWorld(point.fromBufferAttribute(position, i));
+        const dy = point.y - height(point.x, point.z);
+        if (position.getY(i) < 0 ? dy > -0.1 : dy < 0.25)
+          throw Error('风机基座露底或被地形掩埋 ' + pad.parent.position.z);
+      }
+      return -pad.parent.position.z;
+    });
+  });
+  assert.deepEqual(turbines, windTurbines.map(([s]) => s));
+
+  // Each pile has a single mesh and collision disc. Check the actual
+  // model against the slope and camera clearance at all five locations.
+  const markers = await alpine.evaluate(() => {
+    const { scene, obstacles, height, lane } = episode;
+    const piles = scene.getObjectsByProperty('name', '玛尼堆');
+    return piles.map((pile) => {
+      const { x, y, z } = pile.position;
+      const marker = obstacles.find((o) => o.name === '垒石路标' && o.z === z);
+      setPose(lane(z), z);
+      let verge = 0;
+      scene.traverseVisible((batch) => {
+        if (!batch.isInstancedMesh || !batch.material.userData.flexible) return;
+        const m = batch.instanceMatrix.array;
+        for (let i = 0; i < batch.count; i++) {
+          const k = i * 16 + 12;
+          if (Math.abs(m[k + 2] - z) > 3) continue;
+          const d = Math.hypot(m[k] - x, m[k + 2] - z);
+          if (d < 0.54) throw Error('花草与玛尼堆重合 ' + z);
+          if (d < 3) verge++;
+        }
+      });
+      if (!verge) throw Error('玛尼堆附近植被缺失 ' + z);
+      const { position, color } = pile.geometry.attributes;
+      const point = pile.position.clone();
+      let base = Infinity, top = -Infinity, warm = false, cool = false;
+      for (let i = 0; i < position.count; i++) {
+        pile.localToWorld(point.fromBufferAttribute(position, i));
+        if (point.y < y + 0.1) base = Math.min(base, point.y - height(point.x, point.z));
+        top = Math.max(top, point.y);
+        warm ||= color.getX(i) > color.getZ(i) * 1.25;
+        cool ||= color.getZ(i) > color.getX(i) * 1.15;
+      }
+      if (!pile.visible || !warm || !cool || !(base < 0)) throw Error('玛尼堆未接地或石色缺失 ' + z);
+      if (marker?.x !== x || Math.abs(top - marker.top) > 0.001) throw Error('玛尼堆碰撞位置 ' + z);
+      return marker;
+    });
+  });
+  assert.deepEqual(markers.map((o) => -o.z), [226, 348, 474, 614, 744]);
+  for (const marker of markers) {
+    const { x, z } = marker;
+    assert.equal(blockedBy(x, z, laneYaw(z), [marker]), marker.name);
+    assert.equal(blockedBy(lane(z), z, laneYaw(z), [marker]), null);
+  }
+  console.log('Turbine foundations, five cairns, plant clearance and driving checks passed');
+
   // At a fixed pose the finish must change progressively and reset cleanly.
   const levels = await alpine.evaluate(() => {
     const canvas = document.querySelector('canvas');

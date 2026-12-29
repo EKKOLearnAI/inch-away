@@ -1,3 +1,4 @@
+import { flexible } from '../../shared/plant-contact.js';
 import { fracture } from '../../shared/stone.js';
 import { plantBatch, selectPlants } from '../../shared/roadside.js';
 import { extended } from '../../segment-04/src/path.js';
@@ -262,6 +263,7 @@ export function gardens(parent, maps, obstacles) {
   forest(g, leavesAndBark);
   const verge = viewRange(54, 80);
   const material = verge.apply(botanicalMaterial());
+  const stems = flexible(verge.apply(botanicalMaterial()));
   setSeed(2725145318); // Keep the roadside crowns independent of the far bank.
   const shapes = [maple(reds), maple(golds), maple(greens)];
   // Resume the original planting layout, including the roadside obstacles.
@@ -415,7 +417,7 @@ export function gardens(parent, maps, obstacles) {
         beds,
         ['溪边花丛', '岸边枯穗', '枫叶', '溪石'][i],
         brush[i],
-        i === 3 ? gravel : material,
+        i === 3 ? gravel : i === 2 ? material : stems,
         patch,
         i !== 2,
       );

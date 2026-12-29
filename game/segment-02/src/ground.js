@@ -132,7 +132,20 @@ function northSlope(x, z) {
   return passFloor(x, z, floor, n);
 }
 
+// Make a small level bench under the entire octagonal footing. Leave room
+// for the coarser valley triangles before blending back to the natural slope.
+const turbineBeds = [];
+const bedReach = 7;
 export function terrain(x, z) {
+  const h = hillside(x, z);
+  const bed = turbineBeds[Math.floor(-z)];
+  if (!bed || Math.abs(x - bed.x) >= bedReach) return h;
+  const d = Math.hypot(x - bed.x, z - bed.z);
+  if (d >= bedReach) return h;
+  return T.MathUtils.lerp(h, bed.y + 0.05 * n(x, z), smooth(bedReach, 3.2, d));
+}
+
+function hillside(x, z) {
   const s = -z;
   if (z <= station.z) {
     if (extended && s > 1363) {
@@ -267,6 +280,11 @@ export function terrain(x, z) {
 
 export function ground(scene, maps, approach, register = approach?.register) {
   textureHeight = approach?.displacement ?? readDisplacement(maps);
+  // Sample once after loading the displacement map. No two sites share a row.
+  for (const { x, z, s } of turbineKnolls) {
+    const bed = { x, z, y: hillside(x, z) - 0.05 * n(x, z) };
+    for (let i = s - bedReach; i <= s + bedReach; i++) turbineBeds[i] = bed;
+  }
   const park = new T.Vector4(),
     wheelOffset = new T.Vector2();
   const material = mat(0xffffff, 1, 0, {

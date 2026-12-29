@@ -1,3 +1,4 @@
+import { flexible } from '../../shared/plant-contact.js';
 import { plantBatch, selectPlants } from '../../shared/roadside.js';
 import { brook, streamWidth, courses } from './valley.js';
 import { fieldOfView, understoryBatch, soften, morph, shadowOutline } from './detail.js';
@@ -71,6 +72,7 @@ export function enchantedForest(scene, maps, obstacles, environment) {
   morph(stones[0].stone, trail, 18, 24);
   soften(stones[0].moss, 7.8, 13.8);
   for (const key of ['fern', 'leaves', 'bloom', 'tuft', 'russet']) soften(plants[key][1], 17, 32, true);
+  for (const key of ['fern', 'leaves', 'bloom', 'tuft']) flexible(plants[key][1]);
   const clock = { value: 0 },
     lights = [],
     cells = [];

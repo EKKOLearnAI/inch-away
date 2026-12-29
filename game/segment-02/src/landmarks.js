@@ -47,7 +47,7 @@ export function buildWindTurbines(scene, obstacles, sites = windTurbines) {
     root.rotation.y = faceYaw;
 
     // Concrete octagonal pad + steel access door + base collar
-    cyl(root, concrete, 0, 0.55, 0, 2.05, 1.4, 1.68, 8);
+    cyl(root, concrete, 0, 0.55, 0, 2.05, 1.4, 1.68, 8).name = '风机基座';
     cyl(root, steelDark, 0, 1.28, 0, 0.94, 0.18, 0.9, 16);
     box(root, steelDark, 0, 2.05, 0.82, 0.48, 1.22, 0.16, 0.02);
 

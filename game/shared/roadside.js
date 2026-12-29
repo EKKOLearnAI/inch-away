@@ -1,3 +1,4 @@
+import { flexible } from './plant-contact.js';
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { specimen } from '../plant-library/plants.js';
@@ -46,7 +47,11 @@ groundCover.onBeforeCompile = (s) => {
     `,
     );
 };
-range.apply(groundCover);
+const daisies = foliage();
+daisies.onBeforeCompile = groundCover.onBeforeCompile;
+range.apply(flexible(daisies, true));
+outdoorMaterial(daisies, 'leaf');
+range.apply(flexible(groundCover));
 outdoorMaterial(moss);
 outdoorMaterial(groundCover, 'leaf');
 outdoorMaterial(caps);
@@ -130,7 +135,7 @@ export function plantBatch(parent, id, rows, variant = 0, maps) {
   if (!rows.length) return;
   const { geometry, name, ...info } = model(id, variant);
   const tree = Boolean(habitats[id]);
-  const finish = tree ? treeMaterial(maps) : id === 'cap' ? caps : id === 'stone' ? moss : groundCover;
+  const finish = tree ? treeMaterial(maps) : id === 'cap' ? caps : id === 'stone' ? moss : id === 'daisy' ? daisies : groundCover;
   const batch = grove(parent, name, geometry, finish, rows, tree || id === 'cap');
   batch.userData.plant = info;
   return batch;
@@ -155,7 +160,7 @@ export function selectPlants(parent, items, choose, variant = 0) {
   return kept;
 }
 
-export function vergePlants(height, lane) {
+export function vergePlants(height, lane, excluded) {
   return (parent, shape, items, cast = false, kind) => {
     let rows = items.map(([x, z, scale, tint = 0xffffff, h = 1]) => [
       x,
@@ -166,6 +171,8 @@ export function vergePlants(height, lane) {
       rand(0, TAU),
       col(tint),
     ]);
+    // Keep the original rotation draw even for a clump cleared from a landmark.
+    if (excluded) rows = rows.filter(([x, , z, scale]) => !excluded(x, z, scale, kind));
     if (kind && rows.length) {
       const occupied = new Set();
       rows = selectPlants(
@@ -192,6 +199,7 @@ export function vergePlants(height, lane) {
         Math.floor(-rows[0][2] / 11) % 2,
       );
     }
-    return grove(parent, '', shape.geometry, shape.material, rows, cast);
+    const material = kind ? flexible(shape.material) : shape.material;
+    return grove(parent, '', shape.geometry, material, rows, cast);
   };
 }
