@@ -256,6 +256,20 @@ export function controls(el, compose, capture, obstacles, route) {
   addEventListener('keyup', (e) => {
     if (keys.delete(e.code)) queue();
   });
+  if (__APP_SHELL__) {
+    window.inchAway.onActivity((active) => {
+      if (active) {
+        if (!capture) queue();
+        return;
+      }
+      stop();
+      clearInput();
+      ride.speed = 0;
+      ride.steer = 0;
+      indicate(ride);
+      sound(false);
+    });
+  }
   addEventListener('blur', () => {
     clearInput();
     ride.speed = 0;

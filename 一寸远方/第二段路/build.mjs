@@ -32,6 +32,7 @@ const {
   alias: { three: 'three' },
   entryPoints: [journey ? '../journey/main.js' : 'src/main.js'],
   define: {
+    __APP_SHELL__: 'false',
     __LANDSCAPE__: String(landscape),
     __ENCHANTED__: String(journey),
     ...(journey

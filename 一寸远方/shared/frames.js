@@ -19,6 +19,7 @@ export function drivingFrames(tick, capture, paused = () => false) {
     rate = 0;
   }
   function queue() {
+    if (__APP_SHELL__ && !window.inchAway.active) return;
     if (away || document.hidden || paused()) return;
     if (!frame) last = performance.now();
     if (!frame || rate < motionFps) next = last;

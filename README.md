@@ -2,9 +2,9 @@
 
 驾驶小黄车，从林间树屋一路穿过山脊、雪林和奇幻森林，抵达珠光海岸。五段路共用一辆车，支持选段和四座传送门双向通行。
 
-这个仓库用于独立重构。Vite 入口和单文件离线版共用同一套 Three.js 游戏代码。标签 `baseline-5` 保存引入 Vite 之前的版本，可用来核对驾驶、画面和声音。
+Web、iPhone 和 Android 共用一套 Three.js 游戏。Vite 构建网页，Capacitor 将网页与资源放进本地应用包，启动游戏无需连接开发服务器。原有的单文件离线版继续由 esbuild 构建。标签 `baseline-5` 保存重构前的五段版本。
 
-## 启动开发版
+## 本地试玩
 
 使用 Node.js 24 和 npm，在仓库根目录执行以下命令。
 
@@ -13,21 +13,52 @@ npm ci --include=dev
 npm run dev
 ```
 
-打开终端显示的地址。按 **W / S** 前进和倒车，**A / D** 转向，**L** 打开选段菜单，**R** 恢复跟车视角。地址末尾添加 `#segment-05` 直达海岸，添加 `#portal-04` 从千灯古树门前试驾。
+打开终端显示的地址。按 **W / S** 前进和倒车，**A / D** 转向，**L** 打开选段菜单，**R** 恢复跟车视角。手机上使用底部方向键和踏板。网址末尾添加 `#segment-05` 直达海岸，添加 `#portal-04` 从千灯古树门前试驾。
+
+直接离线试玩时，用支持 WebGL 2 的浏览器打开 `一寸远方/index.html`。根目录的 HTML 是 Vite 模块入口，需通过开发服务运行。
+
+## 构建和调试
 
 | 命令 | 用途 |
 | --- | --- |
-| `npm run build` | 检查 TypeScript 入口，生成可部署的网页目录 `dist/` |
-| `npm run preview` | 在本机预览构建结果 |
-| `npm run setup:offline` | 安装前两段锁文件指定的离线构建和浏览器测试依赖，首次使用离线工具前运行 |
-| `npm run build:offline` | 从源码重建连续版单个 HTML |
-| `npm test` | 重建并用本机 Chrome 检查离线连续驾驶、选段和传送门 |
+| `npm run build` | 检查 TypeScript，生成可部署的网页目录 `dist/` |
+| `npm run preview` | 用本机 HTTP 服务预览构建结果 |
+| `npm run sync` | 重新构建并同步网页资源和插件到两个原生工程 |
+| `npm run android:debug` | 同步 Android 并生成 `android/app/build/outputs/apk/debug/app-debug.apk` |
+| `npm run ios:sim` | 同步 iOS 并生成 `.tmp/ios-sim/Build/Products/Debug-iphonesimulator/App.app` |
+| `npm run android:open` / `npm run ios:open` | 同步后用 Android Studio 或 Xcode 打开工程 |
+| `npm run package:local` | 在装有两套工具链的 Mac 上构建三端，核对版本、应用标识与实际打包的网页资源，导出至 `artifacts/` |
 
-直接离线试玩时，用支持 WebGL 2 的浏览器打开 `一寸远方/index.html`。仓库根目录的 HTML 是 Vite 模块入口，需要通过开发服务运行。
+- Android 使用 JDK 21、Android SDK Platform 37 和仓库中的 Gradle Wrapper。设置 `JAVA_HOME` 和 `ANDROID_HOME`，或使用本机已有的 SDK 配置。构建脚本也能识别项目内的 `.tmp/jdk21/Contents/Home` 和常用的 macOS SDK 目录。
+- iOS 使用 macOS、Xcode、iOS 模拟器和 Swift Package Manager。工程最低部署目标为 iOS 16。首次构建时需要联网下载依赖。
+- 本地导出包括网页 ZIP、Android 调试 APK 和 iOS 模拟器 ZIP。网页解压后通过 HTTP 服务访问。启动一个 iPhone 模拟器，把解压后的 `App.app` 拖入即可安装。iPhone 真机需要在 Xcode 配置开发团队和签名。发布 Android 版本前要另行配置发布签名。
+- 生成资源、编译目录、安装包、个人签名配置都留在本机。切换分支或修改游戏后，先重新同步再操作原生工程。
 
-## 改造范围
+### 修改应用标识
 
-- `src/main.ts` 负责网页端的贴图、缩略图和鸟鸣初始化。原版驾驶界面由 Vite 配置读取，游戏逻辑仍在 `一寸远方/` 下。
-- 路线和画面的约定见[分段与接续规则](一寸远方/分段与接续规则.md)、[系列风格规范](一寸远方/系列风格规范.md)和[原版说明](一寸远方/README.md)。改动游戏逻辑后，分别验证网页与单文件离线入口。
-- 将来接入 [Capacitor](https://capacitorjs.com/docs/getting-started) 时，可将 `webDir` 指向 `dist`。目前只包含网页和离线构建。移动端需实测雪地、浅滩、穿门、触屏安全区、切后台与音频恢复。
-- 初始快照来自 [douyin-games 的一寸远方目录](https://github.com/EKKOLearnAI/douyin-games/tree/c2a304921b172470cd5a4e14ba01760a03c37217/一寸远方)。未纳入旧循环音轨和其他作品。原说明提及的[兴趣卡工程](https://github.com/EKKOLearnAI/douyin-games/tree/main/interest-cards/acorn-post)继续独立维护。
+当前开发标识为 `com.ekkolearnai.inchaway`，桌面显示名为「一寸远方」。建议首次上传商店构建之前确定正式标识，尤其是首次上传 TestFlight 前。参考 [Apple 的 Bundle ID 说明](https://developer.apple.com/help/app-store-connect/reference/app-information/app-and-compliance-information)和 [Android 应用 ID 说明](https://developer.android.com/build/configure-app-module)。
+
+1. 更新 `capacitor.config.ts` 的 `appId`。已生成的原生工程需要同步修改以下配置。
+2. 在 Xcode 的 App target 中同时修改 Debug 和 Release 的 Bundle Identifier，核对签名团队与描述文件。
+3. 在 `android/app/build.gradle` 修改 `applicationId`，更新 `res/values/strings.xml` 中的包名和 URL scheme。如果要保持 `namespace` 一致，用 Android Studio 重构 Java 主包和测试包。
+4. 执行 `npm run package:local` 重新生成和检查三个包。安装新标识后，系统会把它当作另一个应用，旧标识下的本地数据需单独迁移。
+
+## 回归验证
+
+以下浏览器测试使用本机 Chrome。建议依次运行，避免与移动模拟器同时争用 GPU。
+
+```sh
+npm run test:web
+npm run setup:offline
+npm test
+```
+
+- `test:web` 使用 Vite 生产构建，检查键盘、触摸、切后台时松开油门、音频暂停和恢复、选段缩略图与资源请求。
+- `setup:offline` 安装分集锁文件指定的依赖，首次使用或锁文件变更时运行。单独重建连续版用 `npm run build:offline`。默认测试重建离线连续版，检查五段驾驶、传送门双向通行、选段和镜头。
+- 移动端手测时，断开开发服务器，确认能进入树屋起点、选到海岸、按住油门行驶并切后台。恢复后车辆应停稳，按键应复位。Android 返回键先收起选段或天气面板。发布前需在真机上复测冷启动、低内存、雪地、浅滩、穿门、横竖屏和音频中断。
+
+## 代码入口
+
+- `src/main.ts` 初始化贴图、缩略图和鸟鸣，`src/platform.ts` 管理前后台状态和 Android 返回键。默认的离线构建排除平台逻辑。
+- 游戏逻辑仍在 `一寸远方/` 下。路线和画面约定见[分段与接续规则](一寸远方/分段与接续规则.md)、[系列风格规范](一寸远方/系列风格规范.md)和[原版说明](一寸远方/README.md)。
+- 初始快照来自 [douyin-games 的一寸远方目录](https://github.com/EKKOLearnAI/douyin-games/tree/c2a304921b172470cd5a4e14ba01760a03c37217/一寸远方)。未纳入旧循环音轨和其他作品。[兴趣卡工程](https://github.com/EKKOLearnAI/douyin-games/tree/main/interest-cards/acorn-post)继续独立维护。

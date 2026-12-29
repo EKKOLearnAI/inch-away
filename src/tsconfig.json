@@ -11,5 +11,5 @@
     "skipLibCheck": true,
     "types": ["vite/client", "node"]
   },
-  "include": ["./**/*.ts", "../vite.config.ts"]
+  "include": ["./**/*.ts", "../vite.config.ts", "../capacitor.config.ts"]
 }

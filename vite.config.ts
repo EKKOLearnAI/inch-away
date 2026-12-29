@@ -10,6 +10,7 @@ export default defineConfig({
   base: './',
   resolve: { dedupe: ['three'] },
   define: {
+    __APP_SHELL__: true,
     __LANDSCAPE__: false,
     __ENCHANTED__: true,
     __FOURTH__: false,

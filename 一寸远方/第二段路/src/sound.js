@@ -215,6 +215,8 @@ export function audioSystem(ride) {
     return gain;
   }
   function unlock() {
+    // 切到后台后才松手时，不能唤醒音频。
+    if (__APP_SHELL__ && !window.inchAway.active) return;
     if (!enabled || !window.AudioContext) return;
     if (!ctx) {
       ctx = new AudioContext();
@@ -239,5 +241,19 @@ export function audioSystem(ride) {
     unlock();
   });
   addEventListener('visibilitychange', sync);
+  if (__APP_SHELL__) {
+    window.inchAway.onActivity((active) => {
+      if (!ctx || ctx.state === 'closed') return;
+      if (!active) {
+        bus.gain.cancelScheduledValues(ctx.currentTime);
+        bus.gain.setValueAtTime(0, ctx.currentTime);
+        ctx.suspend().catch(() => {});
+      } else {
+        sync();
+        // 如果系统阻止恢复，下次触摸仍可重新启用声音。
+        if (enabled) ctx.resume().catch(() => {});
+      }
+    });
+  }
   return update;
 }

@@ -8,14 +8,28 @@
     "preview": "vite preview",
     "setup:offline": "npm ci --prefix 一寸远方/第一段路 --include=dev && npm ci --prefix 一寸远方/第二段路 --include=dev",
     "build:offline": "npm run build:journey --prefix 一寸远方/第二段路",
-    "test": "npm run test:journey --prefix 一寸远方/第二段路"
+    "test": "npm run test:journey --prefix 一寸远方/第二段路",
+    "sync": "npm run build && cap sync",
+    "android:debug": "npm run build && cap sync android && sh scripts/android-debug.sh",
+    "ios:sim": "npm run build && cap sync ios && xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath .tmp/ios-sim -quiet build",
+    "ios:open": "cap open ios",
+    "android:open": "cap open android",
+    "test:web": "npm run build && node tests/check-web.mjs",
+    "package:local": "npm run android:debug && npm run ios:sim && node scripts/package.mjs"
   },
   "dependencies": {
+    "@capacitor/android": "9.2.1",
+    "@capacitor/app": "9.0.3",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/ios": "9.2.1",
     "three": "0.160.0"
   },
   "devDependencies": {
+    "@capacitor/cli": "9.2.1",
     "@types/node": "24.19.4",
+    "playwright-core": "1.66.1",
     "typescript": "5.9.3",
     "vite": "8.4.2"
-  }
+  },
+  "version": "0.1.0"
 }
