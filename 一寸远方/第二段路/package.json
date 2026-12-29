@@ -1,0 +1,21 @@
+{
+  "name": "inch-away-road-2",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "build:journey": "node build.mjs --journey",
+    "test:journey": "npm run build:journey && node check-journey.mjs",
+    "test:weather": "npm run build:journey && node check-weather.mjs",
+    "profile:journey": "npm run build:journey && node profile-journey.mjs",
+    "render": "npm run build && node render.mjs",
+    "test": "npm run build && node check.mjs"
+  },
+  "dependencies": {
+    "three": "0.160.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright-core": "1.66.1"
+  }
+}

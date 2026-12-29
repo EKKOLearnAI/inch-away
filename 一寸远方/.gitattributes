@@ -1,0 +1,3 @@
+# 各段的离线入口内嵌整套贴图、音频和第三方脚本，源码差异见各段的 src 目录。
+/index.html -diff linguist-generated=true
+/*/index.html -diff linguist-generated=true

@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>一寸远方 · 草木图鉴</title>
+<style>
+*{box-sizing:border-box}
+:root{--paper:#f7f5ec;--ink:#243f32;--muted:#53665a;--line:#243f3227;--leaf:#295538;--pale:#e1e9d7}
+body{color:var(--ink);background:var(--paper);font:15px/1.55 "PingFang SC","Microsoft YaHei",sans-serif;margin:0;height:100vh;height:100dvh;overflow:hidden;display:grid;grid-template:68px 1fr / 212px minmax(0,1fr);grid-template-areas:"header header" "list main";padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header, .group, .row, .seg, footer,button, .variants {display:flex;align-items:center}
+header{grid-area:header;border-bottom:1px solid var(--line);padding:0 24px;justify-content:space-between;gap:12px}
+h1,h2{margin:0;font-family:"Songti SC","STSong","SimSun",serif;font-weight:700;line-height:1.25}
+h1{font-size:22px;white-space:nowrap;letter-spacing:.065em}
+h1 span{font:500 14px/1.6 "PingFang SC",sans-serif;color:var(--muted);margin-left:17px;padding-left:17px;border-left:1px solid var(--line);letter-spacing:.13em}
+button,select{color:inherit;background:none;cursor:pointer;border:0;padding:0;font:inherit;line-height:1.3;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button{justify-content:center;min-height:38px;border-radius:8px;gap:6px;white-space:nowrap;padding:0 12px}
+button[aria-pressed=true],#pick[aria-pressed=true]{background:var(--leaf);color:#fff}
+button:focus-visible,canvas:focus-visible,select:focus-visible{outline:3px solid #bf6f18;outline-offset:-3px}
+button:disabled{opacity:.5;cursor:default}
+@media (hover:hover){button:not([aria-pressed=true]):hover,.light:hover{background:#dce5d6;color:var(--ink)}}
+.group{gap:16px}.seg{padding:3px;border-radius:10px;background:#e9eade;gap:2px;font-size:14px}.seg button{min-height:33px;padding:0 16px}
+.light{position:relative;display:flex;align-items:center;gap:7px;border-radius:8px;padding:0 10px;height:42px;font-size:14px}
+.light select{appearance:none;padding:0;min-width:0;position:absolute;inset:0;opacity:0;width:100%}
+.light:focus-within{outline:2px solid var(--leaf)}
+svg{width:19px;height:19px;stroke:currentColor;stroke-linejoin:round;fill:none;stroke-width:1.65;stroke-linecap:round;flex:none}
+nav{grid-area:list;min-height:0;overflow:auto;padding:13px 12px;border-right:1px solid var(--line);scrollbar-width:thin;scrollbar-color:#80947a transparent}
+nav button{width:100%;text-align:left;min-height:54px;height:clamp(55px,calc((100dvh - 124px)/11),88px);justify-content:flex-start;gap:10px;padding:0 9px;margin-bottom:3px;font-size:14px}
+nav img{width:58px;height:95%;object-fit:contain}
+nav button[aria-current]{background:var(--pale);font-weight:650}nav button[data-saved]:after{content:"";display:block;width:7px;height:7px;border-radius:50%;background:#326642;margin-left:auto}
+main{grid-area:main;min-height:0;display:flex;flex-direction:column}
+#view{flex:1;position:relative;min-height:0;overflow:hidden;background:radial-gradient(ellipse at 50% 60%,#fffef5,#efefe3 65%,#e0e4d5)}
+body[data-light="1"] #view{background:radial-gradient(ellipse at 50% 57%,#faf8ee,#dce2de)}
+body[data-light="2"] #view{background:radial-gradient(ellipse at 58% 33%,#fff7d8,#ecd8b9 76%,#ddccad)}
+canvas{display:block;cursor:grab;width:100%;height:100%;outline:none;touch-action:none}
+canvas:active{cursor:grabbing}
+.row{gap:6px;position:absolute;z-index:1;top:16px;left:18px;right:18px;pointer-events:none}
+.row button{pointer-events:auto}
+#copy{margin-left:auto;color:var(--leaf);border-color:#82a083;background:#f5faf2}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink);width:min(92vw,390px);padding:20px}
+dialog::backdrop{background:#182f2366}
+dialog textarea{margin:12px 0;width:100%;resize:vertical;height:min(8em,36vh);font:inherit;padding:8px;color:inherit}
+dialog button{margin-left:auto;background:var(--leaf);color:white}
+.row,.zoom{font-size:14px}.row button,.zoom button{background:#faf9f2ed;border:1px solid #35492f26}
+.row button[aria-pressed=true],.zoom button[aria-pressed=true]{color:#fff;background:var(--leaf)}
+.zoom{position:absolute;right:20px;bottom:18px;display:grid;gap:6px}
+.zoom button{width:40px;padding:0;min-height:40px}
+#busy{position:absolute;inset:0;display:grid;place-content:center;background:var(--paper);z-index:3;text-align:center;padding:12px} [hidden]{display:none!important}
+#hint{position:absolute;bottom:14px;left:20px;font-size:13px;color:var(--muted);pointer-events:none;background:#faf9efeb;border-radius:5px;padding:3px 7px}
+body[data-model=daisy] #view,body[data-model=bell] #view,body[data-mode="1"] #view{background:radial-gradient(ellipse at 50% 60%,#b8c6b5,#93aa9d 75%,#7c9689)}
+footer{min-height:112px;padding:20px clamp(20px,2.6vw,46px);justify-content:space-between;gap:22px;border-top:1px solid var(--line)}
+h2{font-size:clamp(22px,2.1vw,31px);letter-spacing:.035em}p{margin:6px 0 0;font-size:14px;color:var(--muted);max-width:44em;text-wrap:pretty}
+.variants{gap:10px;flex:none}.variants .seg button{padding:0 11px}#pick{border:1px solid #879a83;font-size:14px}
+#notice{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);background:#264d35;color:#fff;padding:8px 16px;border-radius:8px;font-size:14px;z-index:4;white-space:normal;max-width:94%;width:max-content}
+::selection{background:#ffd47d;color:#253229}
+@media(max-width:1000px){body{grid-template-columns:164px minmax(0,1fr)}nav{padding:10px 6px}nav button{padding:0 4px;gap:5px}nav img{width:48px}footer{display:block;padding:14px 20px}.variants{margin-top:12px}.group{gap:8px}}
+@media(max-width:760px){
+body{grid-template:54px minmax(0,1fr) 95px / 100%;grid-template-areas:"header" "main" "list"}
+header{padding:0 12px;gap:4px}h1{font-size:18px;letter-spacing:0}h1 span{display:none}
+nav{display:flex;padding:6px;gap:3px;scrollbar-width:none;border-top:1px solid var(--line);border-right:0}
+nav button{position:relative;flex:0 0 82px;gap:0;flex-direction:column;justify-content:center;font-size:13px;height:100%;margin:0}
+nav button[data-saved]:after{position:absolute;top:7px;right:7px}
+nav img{height:54px;width:64px}
+.seg button,.variants .seg button{padding:0 9px;font-size:13px;min-height:32px}
+.group{gap:4px}.light{font-size:13px;gap:3px;padding:0 2px}.light svg:last-child{width:14px}
+.row{top:10px;left:10px;right:10px;gap:5px}.row button{min-height:35px;padding:0 9px;font-size:13px}
+.zoom{right:9px;bottom:11px;gap:4px}.zoom button{min-height:36px;width:36px}#hint{font-size:12px;left:12px;bottom:9px}
+footer{padding:12px 15px}footer p{font-size:13px;margin-top:5px;min-height:3.1em}.variants{margin-top:9px;justify-content:space-between}
+}
+@media(max-height:620px) and (min-width:761px){body{grid-template-rows:50px 1fr;grid-template-columns:166px minmax(0,1fr)}nav img{width:40px}nav button{height:48px;min-height:45px}footer{display:flex;min-height:78px;padding:11px 18px}.variants{margin:0}footer p{font-size:12px}#hint{display:none}}
+@media(max-height:490px) and (max-width:760px){body{grid-template:46px 1fr / 126px 1fr;grid-template-areas:"header header" "list main"}nav{display:block;padding:4px;border-right:1px solid var(--line)}nav button{flex-direction:row;justify-content:flex-start;gap:4px;min-height:42px;height:42px}nav img{width:32px;height:38px}footer{display:flex;min-height:58px;padding:8px 12px;gap:4px}h2{font-size:16px}.variants{margin:0;gap:5px}#pick{padding:0 7px}footer p,#hint{display:none}}
+@media(max-width:365px){.row button{padding:0 6px}.light svg:first-child{display:none}.seg button{padding:0 7px}.group{gap:8px}.variants{gap:4px}}
+@media(max-height:660px) and (max-width:460px){#hint{display:none}footer{padding:8px 12px}footer p{min-height:0}.row{top:5px}.row button{min-height:32px}.zoom button{min-height:32px;width:32px}body{grid-template-rows:49px minmax(0,1fr) 78px}nav img{height:43px}}
+.titleRow,#trees{display:flex;align-items:center;gap:12px}
+#trees{gap:6px}#trees button{padding:0 10px;font-size:14px}
+#bare{border:1px solid var(--line)}
+body[data-model=fir] #view{background:radial-gradient(ellipse at 54% 58%,#f1f6fa,#bbcfdc)}
+body[data-model=cherry] #view{background:radial-gradient(ellipse at 50% 62%,#f1f0e6,#b3c1b7)}
+@media(min-width:761px){body[data-tree] nav button{height:clamp(55px,calc((100dvh - 124px)/7),103px)}body[data-tree] nav img{width:34%}}
+@media(max-width:760px){h1{display:none}#trees button{font-size:13px;padding:0 7px}.titleRow{justify-content:space-between;gap:5px}#section button{padding:0 8px}}
+@media(max-width:365px){#section button,.seg button{padding:0 5px}header{padding:0 8px}.titleRow h2{font-size:19px}#trees button{padding:0 5px}}
+@media(max-height:490px) and (max-width:920px){body[data-tree] footer{padding:6px 10px;min-height:56px;gap:4px}body[data-tree] footer p,body[data-tree] .titleRow h2{display:none}#trees button,.variants .seg button{font-size:13px;padding:0 6px}#trees,.variants{gap:4px}body[data-tree] nav button{height:42px;min-height:42px}}
+#growth{position:absolute;left:18px;bottom:18px;display:flex;gap:7px;align-items:center;font-size:14px}
+#growth label,#trunk{display:flex;align-items:center;gap:5px;background:#fbfaf3f5;border:1px solid #35492f30;min-height:38px;padding:0 9px;border-radius:8px}
+#growth span{color:var(--muted);font-size:13px}
+#growth select{font-weight:600;min-height:36px;font-size:14px;max-width:86px}
+#growth label:focus-within{outline:2px solid var(--leaf)}
+#growth button[aria-pressed=true]{color:white;background:var(--leaf)}
+body[data-tree] #hint{display:none}
+@media(max-width:760px),(max-height:490px){#growth{left:10px;bottom:11px;gap:5px;font-size:13px}#growth select{font-size:13px;min-height:32px}#growth label,#trunk{padding:0 6px;min-height:35px}#growth span{display:none}}
+@media(max-height:490px){#growth{bottom:5px}#growth label,#trunk{min-height:31px}}
+body[data-tree] #notice{bottom:64px;pointer-events:none}
+@media(max-height:490px){body[data-tree] #notice{bottom:46px}}
+</style>
+</head>
+<body>
+<header><div class="group"><h1>一寸远方<span>草木图鉴</span></h1>
+<div class="seg" id="section" aria-label="图鉴分类"><button>林下</button><button>树木</button></div></div>
+<div class="group">
+<div class="seg" id="finish" aria-label="表面显示"><button>原色</button><button>白模</button><button>线框</button></div>
+<label class="light"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg><span id="lightText">晨光</span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg><select aria-label="光照"><option>晨光</option><option>阴天</option><option>夕照</option></select></label>
+</div></header>
+<nav aria-label="模型目录"></nav>
+<main>
+<div id="view">
+<div id="busy" role="status">正在展开草木图鉴…</div>
+<div class="row">
+<button id="orbit" aria-pressed="false">自转</button>
+<button id="soil" aria-pressed="true">林地</button>
+<button id="auto" aria-pressed="false">小黄车</button>
+<button id="copy" hidden>复制清单</button>
+</div>
+<div class="zoom">
+<button id="plus" aria-label="放大"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+<button id="minus" aria-label="缩小"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+<button id="home" aria-label="恢复视角"><svg viewBox="0 0 24 24"><path d="M3 8V4h4m10 0h4v4m0 8v4h-4M7 20H3v-4"/><circle cx="12" cy="12" r="4"/></svg></button>
+</div>
+<div id="growth" hidden>
+<label><span>生境</span><select id="habitat" aria-label="生境"></select></label>
+<label><span>树龄</span><select id="age" aria-label="树龄"></select></label>
+<button id="trunk" aria-pressed="false">近看树干</button>
+</div>
+<div id="hint">拖动旋转 · 双击看细节 · 滚轮或双指缩放</div><div hidden id="notice" role="status"></div>
+</div>
+<footer>
+<div><div class="titleRow"><h2 aria-live="polite"></h2>
+<div id="trees" hidden><div class="seg"><button id="single">单株</button><button id="stand">成林</button></div>
+<button id="bare" aria-pressed="false">只看枝干</button></div></div><p></p></div>
+<div class="variants"><div class="seg" id="versions"><button>A 株</button><button>B 株</button><button>C 株</button></div><button id="pick">选这版</button></div>
+</footer>
+</main>
+<dialog aria-labelledby="manual"><form method="dialog"><strong id="manual">请手动复制选版清单</strong>
+<textarea readonly aria-label="已选版本"></textarea>
+<button type="submit">关闭</button></form></dialog>
+<script>/* DATA */</script>
+<script>/* SOURCE */</script>
+</body></html>

@@ -1,0 +1,9 @@
+{
+  "name": "inch-away-road-4",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "cd ../第二段路 && node build.mjs --fourth",
+    "test": "npm run build && node check.mjs"
+  }
+}
