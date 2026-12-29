@@ -1,16 +1,19 @@
+import { rememberTree } from '../../model-library/parts.js';
 import { flexible } from '../../shared/plant-contact.js';
 import { plantBatch, selectPlants } from '../../shared/roadside.js';
 import { brook, streamWidth, courses } from './valley.js';
 import { fieldOfView, understoryBatch, soften, morph, shadowOutline } from './detail.js';
-import { roots, bury } from './roots.js';
+import { Timber, valleyOak, rootVelvet } from '../../model-library/models/valley-oak.js';
+import { Twigs } from '../../segment-03/src/botany.js';
 import { fungi } from './mushrooms.js';
-import { ledges, velvet } from './stone.js';
+import { ledges } from './stone.js';
 import { butterflies } from './butterflies.js';
 import { group, mesh, setSeed, col, rand, TAU, smooth, pick } from '../../shared/lib.js';
 import { height, n } from '../../segment-02/src/ground.js';
 import { section } from '../../segment-03/src/route.js';
 import { grove } from '../../segment-03/src/botany.js';
-import { Timber, oakSpecies, arch, archCrowns } from './ancients.js';
+import { ancientArch, archMaterials } from '../../model-library/models/ancient-arch.js';
+import { oakSpecies } from './ancients.js';
 import { species } from './botany.js';
 import { waters, motes } from './water.js';
 
@@ -18,12 +21,12 @@ import { waters, motes } from './water.js';
 // brook, the waterfall walls, the skylight at the last bend and the camera.
 const gates = [
   [1396, 1, 6.32, 6.87],
-  [1459, -1, 7.7, 6.1],
+  [1459, 1, 7.7, 6.1],
   [1519, 1, 7.4, 8.1],
   [1590, 1, 7.6, 6.9],
   [1608, -1, 8.65, 8.32],
   [1669, -1, 6.8, 6.7],
-  [1736, 1, 7.6, 6.2],
+  [1736, -1, 7.6, 6.2],
   [1785, -1, 8.3, 8.48],
 ];
 const parasols = [
@@ -66,6 +69,7 @@ export function enchantedForest(scene, maps, obstacles, environment) {
   const { skin, types, red, redSkin } = fungi();
   plants.russet = [red, redSkin];
   const stones = ledges(maps);
+  const gateMaterials = archMaterials(bark, stones[0].moss, plants.bell);
   const trail = { value: 0 },
     view = fieldOfView();
   morph(skin, trail, 14, 27);
@@ -137,9 +141,10 @@ export function enchantedForest(scene, maps, obstacles, environment) {
         chip[6].multiplyScalar(1 - 0.23 * wash);
       }
     };
-    const arches = [];
-    for (const [s, dir, w, h] of gates)
-      if (here(s)) arches.push(arch(s, dir, w, h, wood, cluster, glow, obstacles));
+    const gate = gates.find(([s]) => here(s));
+    // Preserve the original random sequence for the surrounding trees,
+    // mushrooms and waterfall. Each old arch consumed 480 layout samples.
+    if (gate) for (let i = 0; i < 480; i++) rand();
     for (const f of falls) if (here(f.s)) f.bank(rock, cluster);
 
     function tree(x, y, z, r, h, type, hero = false) {
@@ -179,35 +184,15 @@ export function enchantedForest(scene, maps, obstacles, environment) {
     }
     // Root lanterns encircle the old oak beyond the stopping point. A
     // fork remains visible to its right for a future continuation.
+    let lantern;
     if (here(1828)) {
       const z = -1828,
         x = section(-z).x - 10.4,
         y = height(x, z) - 0.51;
+      const lanternStart = crowns.length;
       tree(x, y, z, 3.55, 2.32, 2, true);
-      for (let i = 0; i < 13; i++) {
-        const a = (i * TAU) / 13,
-          span = 10.6 + 4 * Math.sin(4 * a);
-        const rootPoint = (t, offset, r) => {
-          const u = x + Math.sin(a + 0.19 * Math.sin(t * 4)) * t * span;
-          const v = z + Math.cos(a + 0.19 * Math.sin(t * 4)) * t * span;
-          return [u, height(u, v) + offset, v, r];
-        };
-        wood.draw(
-          [
-            [x, y + 9, z, 2.7],
-            rootPoint(0.32, 4.1, 2.17),
-            rootPoint(0.58, 1.23, 1.14),
-            rootPoint(0.89, 0.35, 0.64),
-            rootPoint(1.09, -1.19, 0.114),
-          ],
-          21,
-          16,
-          0xe3dda8,
-          0.17,
-          0.81,
-        );
-        bury(wood, 16, 'ancient');
-      }
+      // Retain the lantern placement after moving the roots into the trunk.
+      for (let i = 0; i < 13; i++) rand();
       for (let j = 0; j < 12; j++) {
         const a = j * 2.4,
           reach = rand(9.4, 17.5),
@@ -245,6 +230,7 @@ export function enchantedForest(scene, maps, obstacles, environment) {
       }
       oaks[2].finish(trunks[2][0], wood.grafts);
       wood.grafts = [];
+      lantern = { crowns: crowns.slice(lanternStart), bells: pods.bell.slice() };
     }
     const caps = types.map(() => ({ big: [], small: [] }));
     function cap(s, u, h, hero = false) {
@@ -383,19 +369,9 @@ export function enchantedForest(scene, maps, obstacles, environment) {
         );
       }
     }
-    const ivy = roots(base, trunks, arches, wood, obstacles, oaks);
-    archCrowns(arches, wood, cluster);
-    if (ivy) mesh(herbs, ivy, plants.fern[1], 0, 0, 0, false).name = '常春藤与层孔菌';
-    let rootMoss;
-    if (wood.points.length) {
-      const surface = wood.build();
-      mesh(tall, surface, bark).name = '横枝与垂藤';
-      const pads = velvet(surface, base * 0.017, true);
-      if (pads) {
-        rootMoss = mesh(herbs, pads, stones[0].moss, 0, 0, 0, false);
-        rootMoss.name = '根脊绒苔';
-      }
-    }
+    const fungiOnWood = new Twigs();
+    const rootMoss = [];
+    if (wood.points.length) mesh(tall, wood.build(), bark).name = '铃兰茎与挂灯枝';
     // The tiny reflection on the car needs the shape of the canopy but
     // cannot resolve leaf ribs, gills or the fine flutes on the trunks.
     const reflection = group(land);
@@ -405,11 +381,40 @@ export function enchantedForest(scene, maps, obstacles, environment) {
       grove(reflection, '树影', oak.coarse ?? oak.full, bark, list, false);
       for (const back of [false, true]) {
         const row = list.filter(([x, , z]) => (i !== 2 && Math.abs(x - section(-z).x) > 9.55) === back);
-        const tree = grove(tall, i === 2 ? '千灯古树' : '虬枝古木', back ? oak.coarse : oak.full, bark, row);
-        if (!back && oak.coarse) shadowOutline(tree, oak.full, oak.coarse.index);
+        for (const specimen of row) {
+          const tree = valleyOak(
+            tall,
+            oak,
+            specimen,
+            back,
+            bark,
+            leaves,
+            back ? null : obstacles,
+            fungiOnWood,
+          );
+          if (!back) {
+            const rosettes = rootVelvet(tree.geometry, specimen[2]);
+            if (rosettes)
+              rootMoss.push(grove(herbs, '根脊绒苔', rosettes, stones[0].moss, [specimen], false));
+          }
+        }
         grove(tall, '枝梢新叶', oak.tips.coarse, leaves, row, false);
       }
     }
+    if (fungiOnWood.points.length)
+      mesh(herbs, fungiOnWood.build(), plants.fern[1], 0, 0, 0, false).name = '根侧层孔菌';
+    if (lantern)
+      rememberTree(
+        land,
+        wood,
+        bark,
+        oaks,
+        trunks[2][0],
+        [bough.coarse, leaves],
+        lantern.crowns,
+        plants.bell,
+        lantern.bells,
+      );
     // Never switch the sun's occluders en masse at a road coordinate.
     // Near leaf clusters retain curved blades; high sprays keep the atlas.
     grove(reflection, '叶影', bough.coarse, leaves, crowns, false);
@@ -455,7 +460,10 @@ export function enchantedForest(scene, maps, obstacles, environment) {
       const mushroom = grove(tall, '青玉菌伞', far, skin, big);
       grove(reflection, '菌伞倒影', far, skin, big, false);
       shadowOutline(mushroom, near, types[i].outline);
-      if (mushroom) profiles.push({ mushroom, near, far });
+      if (mushroom) {
+        mushroom.userData.nearGeometry = near;
+        profiles.push({ mushroom, near, far });
+      }
     }
     const stonework = [];
     for (const [i, bed] of beds.entries()) {
@@ -478,18 +486,25 @@ export function enchantedForest(scene, maps, obstacles, environment) {
       if (pebbles) bedsInView.push(understoryBatch(pebbles, 83));
       if (!bed.large.length) continue;
       const outcrop = grove(tall, '长苔溪石', far, stone, bed.large);
+      outcrop.userData.nearGeometry = rock;
       const growth = grove(tall, '苔垫与孢子梗', cushions, moss, bed.large, false);
       stonework.push({ outcrop, growth, rock, far, showMoss: understoryBatch(growth, 13.8, outcrop) });
     }
     for (const o of herbs.children)
       if (o.userData.plant && !o.castShadow) bedsInView.push(understoryBatch(o, 28));
+    if (gate) {
+      const [s, dir, span, rise] = gate;
+      const arch = ancientArch({ s, dir, span, rise, materials: gateMaterials, obstacles, lights });
+      tall.add(arch);
+      rootMoss.push(arch.getObjectByName('拱门绒苔'));
+    }
     cells.push({ land, tall, reflection, herbs, s: base + 10, stonework, profiles, rootMoss, bedsInView });
   }
   const fly = butterflies(forest, clock);
   const fireflies = motes(forest, lights, clock);
   forest.traverse((o) => {
     o.layers.set(2);
-    if (o.name === '横枝与垂藤') o.layers.enable(0);
+    if (o.name === '铃兰茎与挂灯枝' || o.name === '交错主干与板根') o.layers.enable(0);
     if (o.parent?.name === '车窗林影') o.layers.set(4);
   });
   return (s, dt, car, camera) => {
@@ -508,7 +523,7 @@ export function enchantedForest(scene, maps, obstacles, environment) {
       c.tall.renderOrder = c.herbs.renderOrder = gap;
       c.herbs.visible = gap < 55;
       if (c.land.visible) for (const pack of c.bedsInView) pack(frustum, eye);
-      if (c.rootMoss) c.rootMoss.visible = gap < 41;
+      for (const moss of c.rootMoss) moss.visible = gap < 41;
       for (const { mushroom, near, far } of c.profiles) mushroom.geometry = gap < 39 ? near : far;
       for (const { outcrop, growth, rock, far, showMoss } of c.stonework) {
         const close = gap < 39;

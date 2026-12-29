@@ -84,7 +84,7 @@ function reeds(bridge) {
       }
     }
   }
-  blades.flush(bridge);
+  blades.flush(bridge, true, '溪边芦苇');
 }
 
 function riverStones(bridge, maps, rocks, solids) {
@@ -131,6 +131,7 @@ function riverStones(bridge, maps, rocks, solids) {
   });
   stones.castShadow = stones.receiveShadow = true;
   bridge.add(stones);
+  stones.name = '桥下溪石';
 }
 
 const shared = `
@@ -239,6 +240,7 @@ export function runningWater(bridge, maps, rocks, piers) {
   stream.rotation.x = -Math.PI / 2;
   stream.position.y = level;
   bridge.add(stream);
+  stream.name = '桥下溪流';
   // The surface keeps moving when parked. Reuse the planar reflection for a
   // fixed viewpoint, and never draw a second scene far from the bridge.
   const reflect = stream.onBeforeRender;

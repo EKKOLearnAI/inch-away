@@ -1,3 +1,6 @@
+import { cottageCrown } from '../../model-library/models/cottage-crown.js';
+import { cottageRoots } from '../../model-library/models/cottage-roots.js';
+import { cottageTrunk, oakBark, mossCover } from '../../model-library/models/cottage-trunk.js';
 import { plantBatch } from '../../shared/roadside.js';
 import { outdoorMaterial, outdoorSurfaces } from '../../shared/outdoor.js';
 import * as T from 'three';
@@ -14,7 +17,6 @@ import {
   tube,
   rod,
   rand,
-  geometry,
   batch,
   shade,
   smooth,
@@ -40,8 +42,8 @@ export function forest(scene, maps, trunks, obstacles) {
       colors = [],
       ids = [],
       uv = [],
-      N = hero ? 188 : 28,
-      H = hero ? 68 : 12,
+      N = 28,
+      H = 12,
       lean = rand(-0.12, 0.12),
       lean2 = rand(-0.09, 0.09);
     const tree = {
@@ -70,14 +72,33 @@ export function forest(scene, maps, trunks, obstacles) {
         [[x, height(x, z) - 0.19, z, size * 0.79, size, tree.phase, new T.Color(0xfff1cf)]],
         r < 0.57 ? 1 : r > 0.78 ? 2 : 0,
         maps,
+        height,
       );
       for (let i = 0; i < (N + 1) * (H + 1); i++) rand();
       obstacles.push({ x, z, r: r * 1.07, name: '树干', top: Infinity });
       return;
     }
     trunks.push(tree);
+    if (hero) {
+      const bark = oakBark(maps);
+      const { root, trunk, sides } = cottageTrunk(tree, angle, bark, n);
+      const roots = cottageRoots({
+        tree,
+        angle,
+        bark,
+        trunk,
+        sides,
+        height,
+        noise: n,
+        lane,
+        cover: mossCover,
+      });
+      scene.add(root, roots.root, cottageCrown(tree, bark, n));
+      obstacles.push(...roots.contacts);
+      return;
+    }
     for (let j = 0; j <= H; j++) {
-      const h = hero ? -1 + (tree.crown + 1) * Math.pow(j / H, 1.8) : -2 + ((tree.crown + 2) * j) / H;
+      const h = -2 + ((tree.crown + 2) * j) / H;
       const center = trunkCenter(tree, h);
       for (let i = 0; i <= N; i++) {
         const a = (i * TAU) / N,
@@ -89,13 +110,10 @@ export function forest(scene, maps, trunks, obstacles) {
         const flare = r * (0.23 + 0.105 * Math.cos(a * 9 + 0.25)) * (1 - smooth(1.1, 3.4, h)) * f;
         const R =
           r * (1 - 0.012 * h + 0.066 * wave + 0.023 * n(s * 13 + h * 0.15, c * 13 + h * 0.05)) + flare;
-        const damp = hero ? smooth(0.7, 0.29, Math.min(a, TAU - a)) * (1 - smooth(4, 8, h)) : 0;
-        const radius =
-          (R * (1 - damp) + damp * (3.02 + 0.048 * wave + 0.064 * f)) *
-          (1 - (hero ? 0.07 : 0.135) * smooth(0.38, 1, h / tree.crown));
+        const radius = R * (1 - 0.135 * smooth(0.38, 1, h / tree.crown));
         pts.push(center.x + radius * s, center.y, center.z + radius * c);
         const gr = smooth(0.3, 1.77, h + wave * 0.7);
-        const b = (0.58 + 0.29 * gr + 0.15 * wave) * (hero ? 1 : rand(0.69, 0.91));
+        const b = (0.58 + 0.29 * gr + 0.15 * wave) * rand(0.69, 0.91);
         colors.push(b * (0.71 + 0.29 * gr), b, b * (0.57 + 0.43 * gr));
         uv.push((i / N) * Math.max(1, Math.round((TAU * r) / 4.7)), h / 5.5);
         const k = j * (N + 1) + i;
@@ -122,43 +140,6 @@ export function forest(scene, maps, trunks, obstacles) {
     [-7.6, 3.3, 1.7],
   ])
     tree(x, 0.13, z, r);
-  const rootMat = mat(0xbcb192, 0.94, 0, {
-    map: maps.bark_brown_02_diff,
-    normalMap: maps.bark_brown_02_nor_gl,
-  });
-  for (const side of [-1, 1])
-    for (let j = 0; j < 4; j++) {
-      const a = angle + side * (0.46 + j * 0.24);
-      const p = [],
-        u = [],
-        idx = [];
-      for (let i = 0; i <= 32; i++) {
-        const t = i / 32,
-          r = 2.53 + 3.56 * t,
-          rr = (1 - t) * 0.64 + 0.05,
-          h = 0.05 + 2.45 * (1 - t) ** 6;
-        const bend = Math.sin(t * 6.3) * 0.237;
-        if (i % 2 === 0 && h + rr > 0.32)
-          obstacles.push({
-            x: X + r * Math.sin(a) + bend * Math.cos(a),
-            z: Z + r * Math.cos(a) - bend * Math.sin(a),
-            r: rr,
-            top: h + rr,
-            name: '树根',
-          });
-        for (let k = 0; k <= 20; k++) {
-          const b = (TAU * k) / 20,
-            dx = rr * Math.cos(b) + bend;
-          const x = X + r * Math.sin(a) + dx * Math.cos(a),
-            z = Z + r * Math.cos(a) - dx * Math.sin(a);
-          p.push(x, h + rr * Math.sin(b) * (1.13 + 0.31 * n(x, z)), z);
-          u.push(k / 20, (i / 32) * 1.65);
-          const m = i * 21 + k;
-          if (i && k) idx.push(m - 22, m - 21, m, m - 22, m, m - 1);
-        }
-      }
-      mesh(scene, geometry(p, idx, null, u), rootMat);
-    }
   cottage(scene, maps);
   return () => {
     for (let j = 0; j < 14; j++) tree(7.94 + rand(-0.58, 2.42), -0.32, rand(-7, 1.7), rand(0.53, 1.12));
@@ -203,7 +184,7 @@ export function forest(scene, maps, trunks, obstacles) {
         trees.remove(o);
       }
       for (const geos of buckets.values()) {
-        mesh(trees, mergeGeometries(geos), bark);
+        mesh(trees, mergeGeometries(geos), bark).name = '林间树干';
         for (const g of geos) g.dispose();
       }
     };
@@ -211,6 +192,7 @@ export function forest(scene, maps, trunks, obstacles) {
 }
 function cottage(scene, maps) {
   const root = group(scene, X, 0, Z);
+  root.name = '红门树屋';
   root.rotation.y = angle;
   const porch = group(root, 0, 0.12, 3.285);
   const wood = maps.rough_wood_diff.clone();

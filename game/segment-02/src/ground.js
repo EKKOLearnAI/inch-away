@@ -608,7 +608,12 @@ export function ground(scene, maps, approach, register = approach?.register) {
     const distant = part.value;
     const tile = mesh(scene, distant, material, 0, 0, 0, false);
     tile.name = 'Alpine floor';
-    if (register) register(tile, base - blockLen / 2, () => blockGeometry(base, rows, distant));
+    tile.userData.centerZ = base - blockLen / 2;
+    if (register) {
+      const build = () => blockGeometry(base, rows, distant);
+      tile.userData.buildDetail = build;
+      register(tile, base - blockLen / 2, build);
+    }
   }
   return (x, z, a, offset) => {
     park.set(x, z, Math.cos(a), Math.sin(a));

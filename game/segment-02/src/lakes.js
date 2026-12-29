@@ -200,6 +200,7 @@ export function glacialLakes(scene, renderer, handheld, maps) {
     const { g, tiles } = lakeMesh(lake);
     const item = mesh(scene, g, surface, 0, 0, 0, false);
     item.name = 'Glacial lake';
+    item.userData.segment = lake === bay ? '03' : '02';
     return { lake, target, uniforms, tiles };
   });
   const reflectedView = new T.Matrix4();

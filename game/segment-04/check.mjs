@@ -55,15 +55,27 @@ try {
 
   const result = await page.evaluate(() => {
     const { scene, road, state } = journey;
-    for (const name of ['青玉菌伞', '千灯古树', '横枝与垂藤', '蓝翅蝶', '铃兰灯', '林间溪流', '林间瀑布']) {
+    for (const name of [
+      '青玉菌伞',
+      '千灯古树',
+      '交错主干与板根',
+      '蓝翅蝶',
+      '铃兰灯',
+      '林间溪流',
+      '林间瀑布',
+    ]) {
       if (!scene.getObjectByName(name)?.geometry) throw new Error(name);
     }
     // Inspect the finished Float32 buffers. Check welded stems and the
-    // lowest vertex of each arch footing, plus every exposed root ring.
-    const stands = ['虬枝古木', '千灯古树'].flatMap((name) => scene.getObjectsByProperty('name', name));
+    // lowest vertex of each footing and the buried ends of all root spines.
+    const stands = ['连根主干', '千灯古树'].flatMap((name) => scene.getObjectsByProperty('name', name));
     const canopy = scene.getObjectsByProperty('name', '枝梢新叶');
     const trees = stands.reduce((n, m) => n + m.count, 0);
-    for (const g of new Set(stands.map((m) => m.geometry))) {
+    const arches = scene.getObjectsByProperty('name', '交错主干与板根');
+    if (arches.length !== 8) throw Error('拱门数量 ' + arches.length);
+    const all = [...stands, ...arches];
+    for (const m of all) {
+      const g = m.geometry;
       const fibre = g.attributes.fibre;
       if (!fibre || !fibre.array.every(Number.isFinite) || !fibre.array.some((v) => v > 1))
         throw Error('主干缺少连续木纹');
@@ -91,41 +103,72 @@ try {
       const stem = new Set();
       for (const i of triangles) if (fibre.getX(i) > 0) stem.add(find(i));
       const sizes = Array.from(stem, (id) => -roots[id]).sort((a, b) => b - a);
+      const main = [...stem].find((id) => -roots[id] === sizes[0]);
+      const foot = g.userData.contacts;
+      if (!foot || foot.length < 10 || !foot.every(([i]) => find(i) === main))
+        throw Error(
+          '根尖与树干未连通 ' +
+            m.name +
+            ' ' +
+            m.parent.name +
+            ' ' +
+            JSON.stringify(foot?.filter(([i]) => find(i) !== main)),
+        );
       if ((sizes[1] ?? 0) > sizes[0] * 0.01) throw Error('树干与分杈没有连成一体 ' + sizes.slice(0, 4));
     }
     for (const oak of stands) {
       const tips = canopy.find(
         (m) =>
-          m.parent === oak.parent &&
-          m.count === oak.count &&
-          m.instanceMatrix.array.every((v, i) => v === oak.instanceMatrix.array[i]),
+          m.parent === (oak.parent.userData.modelId ? oak.parent.parent : oak.parent) &&
+          m.instanceMatrix.array.some(
+            (v, i) =>
+              i % 16 === 0 &&
+              v === oak.instanceMatrix.array[0] &&
+              oak.instanceMatrix.array.every((u, j) => u === m.instanceMatrix.array[i + j]),
+          ),
       );
       if (!tips || !tips.geometry.index.count) throw Error('树冠没有跟随主干');
     }
-    let minDepth = Infinity;
+    let minDepth = Infinity,
+      clearance = Infinity;
     const contacts = {};
-    for (const m of scene.getObjectsByProperty('name', '横枝与垂藤')) {
+    for (const m of all) {
       const g = m.geometry,
         pos = g.attributes.position;
-      for (const [first, count, kind] of g.userData.contacts ?? []) {
+      m.updateWorldMatrix(true, false);
+      const matrix = m.matrixWorld.clone(),
+        p = m.position.clone();
+      if (m.isInstancedMesh) {
+        const instance = matrix.clone();
+        m.getMatrixAt(0, instance);
+        matrix.multiply(instance);
+      }
+      for (const [first, count, kind] of g.userData.contacts) {
         contacts[kind] = (contacts[kind] ?? 0) + 1;
         for (let k = first; k < first + count; k++) {
-          const depth = road.height(pos.getX(k), pos.getZ(k)) - pos.getY(k);
+          p.fromBufferAttribute(pos, k).applyMatrix4(matrix);
+          const depth = road.height(p.x, p.z) - p.y;
           minDepth = Math.min(minDepth, depth);
+        }
+      }
+      if (!m.isInstancedMesh) {
+        for (let k = 0; k < pos.count; k++) {
+          p.fromBufferAttribute(pos, k).applyMatrix4(matrix);
+          const d = Math.abs(p.x - road.lane(p.z));
+          if (d < 1.95) clearance = Math.min(clearance, p.y - road.height(p.x, p.z));
         }
       }
     }
     if (
       !(minDepth > 0.85) ||
       !trees ||
-      !contacts.arch ||
-      contacts.collar !== trees + contacts.arch ||
-      !contacts.ridge ||
-      contacts.runner !== contacts.ridge * 2 ||
-      contacts.fork !== contacts.runner ||
-      !contacts.ancient
+      contacts.arch !== 16 ||
+      contacts.collar !== trees ||
+      contacts.root < (trees + contacts.arch) * 8 ||
+      !Number.isFinite(clearance) ||
+      clearance < 3.65
     )
-      throw Error(JSON.stringify({ trees, minDepth, contacts }));
+      throw Error(JSON.stringify({ trees, minDepth, contacts, clearance }));
     const swarm = scene.getObjectByName('林间萤火');
     const clock = swarm.material.uniforms.clock;
     const frame = document.createElement('canvas');
@@ -169,7 +212,7 @@ try {
     if (
       !cap ||
       !rock ||
-      !visible('常春藤与层孔菌').length ||
+      !visible('根侧层孔菌').length ||
       !visible('溪岸细草').length ||
       !visible('溪谷蕨').length ||
       !visible('根脊绒苔').every((m) => m.geometry.userData.tufts > 0) ||
@@ -220,6 +263,7 @@ try {
       trees,
       contacts,
       minDepth,
+      clearance,
       falls: scene.getObjectsByProperty('name', '苔壁悬瀑').length,
       animated,
       peak,

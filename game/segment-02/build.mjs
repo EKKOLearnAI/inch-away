@@ -53,7 +53,8 @@ const {
 const license = await readFile('THREE-LICENSE.txt', 'utf8');
 let html = (await readFile('src/index.html', 'utf8')).replace('</head>', '<!-- ' + license + ' -->\n</head>');
 if (journey) {
-  const menuStyle = await readFile('../journey/menu.css', 'utf8');
+  let menuStyle = await readFile('../journey/menu.css', 'utf8');
+  if (!fourth && !fifth && !landscape) menuStyle += await readFile('../model-library/library.css', 'utf8');
   html = html
     .replace('</style>', () => menuStyle + '</style>')
     .replace(

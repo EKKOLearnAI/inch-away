@@ -610,6 +610,7 @@ function wheels(car, { paint, chrome, seal, tyre, ivory }) {
       const hub = group(car, s * wheelX, radius, e * axle);
       hub.rotation.y = (PI * s) / 2;
       const wheel = group(hub);
+      wheel.name = '白边轮胎与轮毂';
       hub.rim = wheel;
       out.push(hub);
       ring(wheel, tyre, 0, 0, 0, 0.235, 0.088, 64);
@@ -687,6 +688,7 @@ function luggage(car, { chrome, seal, ivory }) {
     rod(car, chrome, [x, 1.641, -0.333], [x, 1.641, 0.583], 0.017);
   }
   const bag = group(car, 0, 1.682, 0.12);
+  bag.userData.modelPart = '车顶行李箱';
   box(bag, leather, 0, 0.114, 0, 1.059, 0.221, 0.686, 0.052);
   box(bag, hide, 0, 0.219, 0, 1.065, 0.038, 0.692, 0.018);
   box(bag, leather, 0, 0.276, 0, 1.062, 0.111, 0.689, 0.047);
@@ -796,11 +798,16 @@ export function beetle(scene, mudMap, environment = {}) {
     wheelMaterials[key] = materials[key].clone();
   car.setDirt = roadDirt(materials, wheelMaterials, mudMap, axle, radius);
 
-  shell(car, paint);
+  const assembly = (name) => {
+    const part = group(car);
+    part.userData.modelPart = name;
+    return part;
+  };
+  shell(assembly('车身外壳'), paint);
   box(car, materials.seal, 0, 0.226, 0, 1.17, 0.075, 3.32, 0.036);
-  cabin(car, materials);
-  fenders(car, materials);
-  covers(car, materials);
+  cabin(assembly('车厢与车窗'), materials);
+  fenders(assembly('翼子板与车灯'), materials);
+  covers(assembly('引擎盖与饰条'), materials);
   luggage(car, materials);
   shade(car, 0, 0.034, 0, 2.42, 4.9, 0.9);
   shade(car, 0, 0.051, 0, 2.02, 4.22, 0.83);

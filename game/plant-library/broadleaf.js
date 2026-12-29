@@ -19,7 +19,8 @@ function crown(k, kind) {
     base,
     foot: oak ? 1.87 : 1.42,
     rootCount: oak ? 10 : 8,
-    tint: oak ? 0xf5cfa2 : willow ? 0xc7b795 : 0xc49181,
+    grounded: true,
+    tint: oak ? 0xe1d8c9 : willow ? 0xc4c1ad : 0xc7aca2,
   })
   const { stem, twig, trunk, leaves: q } = tree
   const count = Math.floor(r(12, 16)) - (g.young ? 3 : 0),
@@ -301,7 +302,7 @@ export function birch(k) {
   const height = r(7.52, 8.41) * [1, 0.95, 1.12][k.variant],
     drift = r(-0.58, 0.54) + g.lean
   const curve = (t) => V(0.16 * sin(t * 7) + drift * t, height * t, 0.2 * sin(t * 5) + 0.12 * sin(t * 12))
-  const tree = treeForm(k, { height, base: 0.175, foot: 1.01, curve, white: true })
+  const tree = treeForm(k, { height, base: 0.175, foot: 1.01, curve, white: true, grounded: true })
   const { stem, twig, trunk, leaves: q } = tree
   const stems = [2, 3, 1][k.variant]
   for (let i = 0; i < stems; i++) {

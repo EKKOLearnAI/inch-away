@@ -1,3 +1,6 @@
+import { modelLibrary } from '../model-library/panel.js';
+import { collectParts } from '../model-library/parts.js';
+import { collectModels } from '../model-library/catalog.js';
 import { brushPlants } from '../shared/plant-contact.js';
 import { shoreline } from '../segment-05/src/coast.js';
 import { portals } from './portals.js';
@@ -32,6 +35,8 @@ import { orbitCamera } from '../segment-02/src/orbit.js';
 
 async function init() {
   const { scene, camera, renderer, el, capture, handheld, maps, mount } = await runtime('一寸远方');
+  const review = !capture && !__LANDSCAPE__ && !__FOURTH__ && !__FIFTH__;
+  collectParts(review);
   const sun = sunlight(scene, renderer, capture, handheld);
   for (const obj of scene.children) if (obj.isLight) obj.layers.enable(reflectionLayer);
   const obstacles = [];
@@ -120,6 +125,10 @@ async function init() {
     renderer.setRenderTarget(null);
     target.dispose();
   }
+  const models = review
+    ? collectModels(scene, { woods, climb, fields, highlands, grove, coast: coast.root, car }, road.itinerary, maps)
+    : null;
+  collectParts(false);
   const nearby = obstacleIndex(obstacles);
   const showWoods = sceneryIndex(woods, (o, lo) => {
     if (o.userData.verge) return 32;
@@ -127,7 +136,8 @@ async function init() {
   });
   const showClimb = sceneryIndex(climb, 80);
   const showFloor = sceneryIndex(floor, (o) => (o.geometry.boundingSphere.center.z < -180 ? 520 : 106));
-  const menu = capture ? null : segmentMenu(__LANDSCAPE__ ? road : null);
+  const library = models ? modelLibrary(models, road.itinerary, scene.environment) : null;
+  const menu = capture ? null : segmentMenu(__LANDSCAPE__ ? road : null, library);
   const route = {
     ...road,
     nearby,
@@ -262,6 +272,7 @@ async function init() {
     window.drawFrame = (dt) => compose(state, dt);
     window.journey = {
       state,
+      models,
       snow,
       car,
       gateway,
@@ -279,5 +290,6 @@ async function init() {
     dust.uniforms.scale.value = el.height / 890;
     compose(state);
   });
+  if (library && params.has('models')) library.show();
 }
 init().catch(loadFailed);

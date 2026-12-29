@@ -19,7 +19,7 @@ export function treeForm(k, spec) {
   const { r, detail, growth: g } = k
   const leaves = rng(k.seed ^ 0xa2fe3b),
     scars = rng(k.seed ^ 0xbf42d)
-  const { height, foot, curve, white = false, rootCount = 8, tint = 0xedba8c } = spec
+  const { height, foot, curve, white = false, grounded = false, rootCount = 8, tint = 0xedba8c } = spec
   const base = spec.base * g.girth
   const spines = [],
     wood = k.layer(white ? 'paper' : 'branches'),
@@ -160,6 +160,9 @@ export function treeForm(k, spec) {
   const twig = (parent, u, delta, n = 6, R = 0.013, end = 0.002, extra = {}) =>
     branch(parent, u, delta, R, end, n, 'twig', { fine: true, ...extra })
 
+  // Roadside trees are planted on the actual hillside after rotation and
+  // scaling. Start their shared prototype on level soil, even for a willow.
+  const soil = grounded && k.road ? () => 0 : g.ground
   const footRadius = foot * Math.min(1.025, g.mature)
   const h = height * g.rise
   for (let i = 0; i < rootCount; i++) {
@@ -169,22 +172,27 @@ export function treeForm(k, spec) {
       width = base * r(0.32, 0.61)
     const ground = (angle, len, y) => {
       const p = D(angle, len, y)
-      p.y += g.ground(p.x, p.z) * (g.habitat === 'bank' && y > 0 ? 0.54 : 1)
+      p.y += soil(p.x, p.z) * (!grounded && g.habitat === 'bank' && y > 0 ? 0.54 : 1)
       return p
     }
-    const knee = ground(a, d * 0.56, d * r(0.036, 0.105))
+    const rise = d * r(0.036, 0.105)
+    const knee = ground(a, d * 0.56, grounded ? Math.min(width * 0.23, rise) : rise)
+    // Thin root tips must still span a cell of the coarse surface net.
+    const tip = grounded ? (k.road ? 0.066 : 0.041) : 0.034
     const root = [
       trunk((base * 1.88) / h),
-      at(trunk((base * 0.85) / h), a, d * 0.28, 0),
+      grounded ? ground(a, d * 0.28, width * 0.55) : at(trunk((base * 0.85) / h), a, d * 0.28, 0),
       knee,
-      ground(a + bend * 0.55, d * 0.8, 0.017),
-      ground(a + bend, d, -0.094),
+      ground(a + bend * 0.55, d * 0.8, grounded ? -tip * 0.32 : 0.017),
+      ground(a + bend, d, grounded ? -tip * 1.65 : -0.094),
     ]
-    weld(root, (t) => 0.034 + width * (1 - t) ** 1.23)
+    weld(root, (t) => tip + width * (1 - t) ** 1.23)
     if (i % 2 === 0) {
       const end = at(knee, a - bend - 0.92, d * 0.405)
-      end.y = g.ground(end.x, end.z) - 0.06
-      weld([knee, at(knee, a - bend - 0.6, d * 0.17, 0.009), end], (t) => 0.033 + width * 0.28 * (1 - t))
+      const fork = at(knee, a - bend - 0.6, d * 0.17, 0.009)
+      if (grounded) fork.y = soil(fork.x, fork.z)
+      end.y = soil(end.x, end.z) - (grounded ? tip * 1.6 : 0.06)
+      weld([knee, fork, end], (t) => (grounded ? tip : 0.033) + width * 0.28 * (1 - t))
     }
   }
   function snag(u, a, length, thickness) {
@@ -244,14 +252,19 @@ export function treeForm(k, spec) {
       const v = V()
         .fromArray(data.points, i)
         .multiplyScalar(1 / scale)
-      const ground = g.ground(v.x, v.z)
-      if (v.y < ground) v.y = ground + (v.y - ground) * 0.41
+      const ground = soil(v.x, v.z)
+      // Keep the underside closed without the spherical stump protruding
+      // below the roots in a free-standing model preview.
+      if (v.y < ground) {
+        const depth = ground - v.y
+        v.y = ground - (grounded ? 0.012 * Math.tanh(depth / 0.045) : depth * 0.41)
+      }
       const j = i / 3
       const hue = tone(white ? 0xeee8d9 : tint, (white ? 1.48 : 1.6) * data.colors[i])
       s.point(v, hue, data.uv[2 * j] * 0.41 + 0.15 * data.uv[2 * j + 1], data.fibres[j] * 0.128)
     }
     for (const i of data.faces) s.i.push(i + offset)
-    barkDetails(k, s, offset, trunk, base, white)
+    barkDetails(k, s, offset, trunk, base, white, soil)
   }
   return { r, detail, leaves, trunk, stem, twig, finish }
 }

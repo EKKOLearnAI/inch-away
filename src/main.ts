@@ -1,5 +1,6 @@
 import { createLifecycle } from './platform';
 import '../game/journey/menu.css';
+import '../game/model-library/library.css';
 import './shell.css';
 import birds from '../game/segment-02/src/birds.m4a?inline';
 

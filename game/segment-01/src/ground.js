@@ -134,8 +134,8 @@ export function prepareFloor(maps) {
   textureHeight = readDisplacement(maps);
   return textureHeight;
 }
-export function ground(scene, maps) {
-  prepareFloor(maps);
+export function ground(scene, maps, onlyBlock) {
+  if (onlyBlock == null || !textureHeight) prepareFloor(maps);
   const park = new T.Vector4(),
     wheelOffset = new T.Vector2();
   const material = mat(0xffffff, 1, 0, {
@@ -188,6 +188,7 @@ export function ground(scene, maps) {
   }
   const cols = dx.length;
   for (let block = 0; block < 22; block++) {
+    if (onlyBlock != null && block !== onlyBlock) continue;
     const pts = [],
       inds = [],
       uv = [],
@@ -258,6 +259,7 @@ export function stones(scene, maps, obstacles) {
       o.setColorAt(num++, color.multiplyScalar(rand(0.32, 0.86)));
     }
     o.count = num;
+    o.name = type < 2 ? '树屋碎石' : '树屋苔石';
     o.castShadow = o.receiveShadow = true;
     scene.add(o);
   }

@@ -15,6 +15,7 @@ function marker(root, obstacles, s, offset, label, caption) {
     z = -s,
     y = height(x, z);
   const post = group(root, x, y, z);
+  post.name = label + '路牌';
   post.rotation.y = -Math.atan(p.slope) - 0.24 * Math.sign(offset);
   const oak = mat(0x693b20, 0.84),
     gold = mat(0xe9b66a, 0.5, 0.28);
@@ -63,6 +64,7 @@ function marker(root, obstacles, s, offset, label, caption) {
 export function snowPass(scene, maps, obstacles) {
   setSeed(659221);
   const root = group(scene);
+  root.name = '雪山垭口';
   marker(root, obstacles, colS, 3.42, '风雪垭口', 'SNOW PASS');
 
   // A few shared, fractured rock shapes, batched in short visible strips.
@@ -149,6 +151,7 @@ export function snowPass(scene, maps, obstacles) {
           obstacles.push({ x, z, r: Math.min(r * 0.88, Math.abs(u) - 3.5), top: y + h * 0.7, name: '岩壁' });
       }
       batchRock.count = j;
+      batchRock.name = ['山口碎砾', '雪坡山石', '山口岩壁'][tier];
       batchRock.castShadow = tier !== 0;
       batchRock.receiveShadow = true;
       batchRock.computeBoundingSphere();

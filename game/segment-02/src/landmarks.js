@@ -41,6 +41,7 @@ export function buildWindTurbines(scene, obstacles, sites = windTurbines) {
     const x = lane(z) + offset;
     const y = height(x, z) - 0.35;
     const root = group(scene, x, y, z);
+    root.name = '风力发电机';
 
     // Face the prevailing ridge breeze slightly angled toward the oncoming driver!
     const faceYaw = offset > 0 ? -0.38 : 0.38;
@@ -79,6 +80,7 @@ export function buildWindTurbines(scene, obstacles, sites = windTurbines) {
 
     // Spinning rotor assembly (spinner cone + 3 aerodynamic blades + red tips)
     const rotor = group(nacelle, 0, 0, 1.02);
+    rotor.name = '风机叶轮';
     rotor.rotation.z = phase;
     const cone = cyl(rotor, hubWhite, 0, 0, 0.36, 0.48, 0.96, 0.06, 18);
     cone.rotation.x = PI / 2;
@@ -162,6 +164,7 @@ export function buildWeatherStation(scene, maps, obstacles) {
 
   // Sink the instrument pad into the same sculpted bed as the lodge.
   const yard = group(station, -4.1, 0, -4.4);
+  yard.userData.modelPart = '气象观测台';
   box(yard, stoneBase, 0, -0.59, 0, 3.9, 1.44, 3.9, 0.06);
   box(yard, stones[1], 0, 0.121, 0, 3.95, 0.066, 3.95, 0.03);
 
@@ -188,6 +191,7 @@ export function buildWeatherStation(scene, maps, obstacles) {
 
   // Animated 3-cup anemometer & wind vane (unbatched so they spin freely!)
   const spinner = group(yard, 0.55, 5.62, -0.75);
+  spinner.name = '三杯风速计';
   for (let k = 0; k < 3; k++) {
     const a = (TAU * k) / 3;
     const arm = group(spinner);
@@ -196,11 +200,13 @@ export function buildWeatherStation(scene, maps, obstacles) {
     ball(arm, roofRed, 0.38, 0, 0, 0.075, 0.075, 0.055, 10);
   }
   const vane = group(yard, -0.65, 5.58, -0.75);
+  vane.name = '风向标';
   rod(vane, chrome, [-0.34, 0, 0], [0.34, 0, 0], 0.016);
   box(vane, roofRed, -0.32, 0.04, 0, 0.24, 0.16, 0.02);
 
   // Red-and-white striped alpine windsock (风向袋) on a slim pole beside the turnout
   const sockPole = group(station, 4.15, 0, 2.35);
+  sockPole.name = '风向袋';
   cyl(sockPole, stoneBase, 0, 0, 0, 0.25, 0.46, 0.19, 10);
   cyl(sockPole, wallWhite, 0, 2.1, 0, 0.06, 4.2, 0.045, 10);
   const sockPivot = group(sockPole, 0, 4.1, 0);

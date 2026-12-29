@@ -113,7 +113,7 @@ export class Leaves {
       }
     }
   }
-  flush(scene, casts = true) {
+  flush(scene, casts = true, name = '林下草木') {
     if (!this.i.length) return;
     const m = mat(0xffffff, 0.82, 0, { vertexColors: true, side: T.DoubleSide });
     m.onBeforeCompile = (s) => {
@@ -126,7 +126,7 @@ export class Leaves {
       );
     };
     outdoorMaterial(m, 'leaf');
-    mesh(scene, geometry(this.p, this.i, this.c), m, 0, 0, 0, casts);
+    mesh(scene, geometry(this.p, this.i, this.c), m, 0, 0, 0, casts).name = name;
     this.p = [];
     this.c = [];
     this.i = [];
@@ -292,11 +292,14 @@ export function plants(scene, obstacles) {
 }
 function mushrooms(scene, obstacles) {
   const group0 = group(scene);
+  group0.name = '树屋蘑菇群';
   const cap = mat(0xffeed3, 0.78, 0, { vertexColors: true, side: T.DoubleSide });
   const ivory = mat(0xffebc6, 0.76);
   function spawn(x, z, H, r, color = 0xd89c55) {
     const y = height(x, z) - 0.063,
       g = group(group0, x, y, z);
+    g.userData.modelPart = '树屋蘑菇';
+    g.userData.variants = true;
     if (H > 0.21) obstacles.push({ x, z, r: r * 0.78, top: y + H + r * 0.79, name: '蘑菇' });
     g.rotation.z = rand(-0.21, 0.22);
     cyl(g, ivory, 0, H * 0.48, 0, 0.083 * H, H, 0.046 * H, 13);
@@ -398,6 +401,7 @@ function wildflowers(scene, leaves) {
     }
   }
   batch(g);
+  g.name = '林下花蕊';
 }
 
 // Trailing vines cling to the tree house. Overhead leaves all grow on the canopy branches.
@@ -435,7 +439,7 @@ export function understory(scene) {
       prev = v;
     }
   }
-  leaves.flush(scene);
+  leaves.flush(scene, true, '树屋垂藤');
   setSeed(3127053994); // Original forest floor after the old detached leaf clusters.
   // Fallen leaves sit directly on the sampled ground.
   for (let i = 0; i < 326; i++) {
@@ -460,7 +464,7 @@ export function understory(scene) {
       rand(-0.68, 0.68),
     );
   }
-  leaves.flush(scene);
+  leaves.flush(scene, true, '林地落叶');
   const vertices = [],
     tints = [];
   for (let i = 0; i < 184; i++) {
@@ -527,6 +531,7 @@ export function woodland(scene, maps, obstacles) {
   }
   boulders.castShadow = boulders.receiveShadow = true;
   scene.add(boulders);
+  boulders.name = '林地巨石';
   for (let k = 0; k < 1900; k++) {
     const z = rand(-14, 21),
       x = lane(z) + pick([-1, 1]) * rand(z < 7 ? 4.8 : 1.81, 11.42);
@@ -564,7 +569,7 @@ export function woodland(scene, maps, obstacles) {
         rand(0.34, 0.93),
       );
   }
-  green.flush(scene);
+  green.flush(scene, true, '林地蕨丛');
   setSeed(482279094); // Keep the original toadstools and trees along the route.
   const cluster = group(scene),
     ivory = mat(0xffedc4, 0.81),
@@ -573,6 +578,8 @@ export function woodland(scene, maps, obstacles) {
   function toadstool(x, z, h, r, m) {
     obstacles.push({ x, z, r: r * 0.75, top: height(x, z) + h + r * 0.7, name: '蘑菇' });
     const g = group(cluster, x, height(x, z) - 0.048, z);
+    g.userData.modelPart = '林边伞菇';
+    g.userData.variants = true;
     g.rotation.z = rand(-0.135, 0.135);
     cyl(g, ivory, 0, h * 0.49, 0, h * 0.103, h, h * 0.056);
     ball(g, ivory, 0, h * 0.76, 0, 0.17 * h, h * 0.038, 0.17 * h);
@@ -611,4 +618,5 @@ export function woodland(scene, maps, obstacles) {
     toadstool(x - side * 0.44, z + 0.25, 0.56 * r, 0.22 * r, gold);
   }
   batch(cluster);
+  cluster.name = '林边伞菇群';
 }

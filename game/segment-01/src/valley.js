@@ -78,6 +78,9 @@ function verge(scene, maps, obstacles, endZ) {
   const stone = new T.Mesh(new T.IcosahedronGeometry(1, 0), mat(0x776049, 0.96));
   outdoorMaterial(stone.material);
   const leaf = plantShape((g) => g.blade(0, 0.035, 0, 0, 0.26, 0, 0.054, 0.084, col(0xc17720), 5, 0.12));
+  shrub.name = '林间灌丛';
+  leaf.name = '林间落叶';
+  stone.name = '路边砂砾';
   for (let block = 0; block < 12; block++) {
     const trimmed = -12 - 11 * block <= endZ;
     const grass = [],
@@ -174,6 +177,7 @@ function mushrooms(scene, obstacles) {
 }
 function creek(scene, maps, obstacles, oak, trim, iron, glass) {
   const bridge = group(scene, bridgeX, deck, bridgeZ);
+  bridge.name = '溪流木桥';
   const rocks = [],
     piers = [];
   const plank = [oak, trim, mat(0xc69c61, 0.77, 0, { map: maps.rough_wood_diff })];
@@ -213,6 +217,7 @@ function creek(scene, maps, obstacles, oak, trim, iron, glass) {
 
 function meadow(scene, obstacles, oak, trim, iron, glass) {
   const fence = group(scene);
+  fence.name = '花坡木栅栏';
   for (const [side, start, end] of [
     [-1, 64, 80],
     [1, 76, 91],
@@ -247,6 +252,7 @@ function meadow(scene, obstacles, oak, trim, iron, glass) {
     x = lane(z) + 4.19,
     y = height(x, z) - 0.52;
   const mill = group(scene, x, y, z);
+  mill.name = '花坡风车';
   mill.rotation.y = -0.27;
   mill.scale.setScalar(0.82);
   const plaster = mat(0xffe6ae, 0.85),
@@ -283,6 +289,7 @@ function meadow(scene, obstacles, oak, trim, iron, glass) {
 function station(scene, obstacles, oak, iron, glass) {
   forestPostOffice(scene, stationSite, height, obstacles);
   const posts = group(scene);
+  posts.name = '路灯与邮筒';
   for (const [s, side] of [
     [18, -1],
     [43, 1],
@@ -295,6 +302,7 @@ function station(scene, obstacles, oak, iron, glass) {
       x = lane(z) + side * 2.16,
       y = height(x, z);
     const g = group(posts, x, y, z);
+    g.userData.modelPart = s >= 110 ? '林间邮筒' : '六角路灯';
     g.rotation.y = -side * 0.48;
     box(g, oak, 0, 0.65, 0, 0.154, 1.61, 0.154, 0.018);
     if (s >= 110) {

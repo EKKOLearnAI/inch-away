@@ -28,7 +28,7 @@ export function createLifecycle() {
   }
   if (Capacitor.getPlatform() === 'android') {
     void App.addListener('backButton', () => {
-      const menu = document.querySelector<HTMLDialogElement>('#segments[open]');
+      const menu = document.querySelector<HTMLDialogElement>('#models[open], #segments[open]');
       if (menu) return menu.close();
       if (document.querySelector('#weather-toggle[aria-expanded="true"]')) {
         document.getElementById('weather-close')?.click();

@@ -287,6 +287,7 @@ export function hermits(root, station) {
       }
     }
     residents.push({ base, s, move });
+    move(0);
   }
   function update(s, time) {
     let count = 0;

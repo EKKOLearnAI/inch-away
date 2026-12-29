@@ -2,7 +2,7 @@ import { itinerary } from './segments.js';
 
 // Only the continuous edition mounts this control. The build inlines the
 // small in-game stills so the chooser also works offline.
-export function segmentMenu(reviewRoad = null) {
+export function segmentMenu(reviewRoad = null, library = null) {
   const trigger = document.createElement('button');
   trigger.id = 'choose-segment';
   trigger.className = 'glass';
@@ -15,7 +15,13 @@ export function segmentMenu(reviewRoad = null) {
       <path d="M7.5 18H17a3 3 0 0 0 0-6H7a3 3 0 0 1 0-6h9.5"/>
     </svg>选段<span></span>`;
   const label = trigger.querySelector('span');
-  document.querySelector('#hud').prepend(trigger);
+  const hud = document.querySelector('#hud');
+  if (library) {
+    const tools = document.createElement('div');
+    tools.id = 'journey-tools';
+    tools.append(trigger, library.trigger);
+    hud.prepend(tools);
+  } else hud.prepend(trigger);
   const dialog = document.createElement('dialog');
   dialog.id = 'segments';
   dialog.setAttribute('aria-labelledby', 'segment-heading');
@@ -72,6 +78,7 @@ export function segmentMenu(reviewRoad = null) {
   }
 
   function bind({ pause, resume, select }) {
+    library?.bind(pause, resume);
     function depart(hash, pose) {
       // Only an explicit menu choice changes the URL.
       try {
@@ -138,10 +145,11 @@ export function segmentMenu(reviewRoad = null) {
     bind,
     update,
     get open() {
-      return dialog.open;
+      return dialog.open || Boolean(library?.open);
     },
     toggle() {
-      if (dialog.open) dialog.close();
+      if (library?.open) library.close();
+      else if (dialog.open) dialog.close();
       else trigger.click();
     },
   };

@@ -336,7 +336,7 @@ export function gardens(parent, maps, obstacles) {
       const [x, , z, , h] = row;
       if (Math.abs(x - section(-z).x) > 8.5 || i === 2 || (i === 1 && h > 6.1)) return true;
       const variant = z === -bankS ? 2 : h < 5 ? 1 : 0;
-      plantBatch(g, i === 0 ? 'maple' : 'birch', [row], variant, maps).layers.set(2);
+      plantBatch(g, i === 0 ? 'maple' : 'birch', [row], variant, maps, surfaceHeight).layers.set(2);
       return false;
     });
     for (const patch of patches(background, 18))

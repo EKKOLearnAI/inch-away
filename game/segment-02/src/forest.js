@@ -56,6 +56,7 @@ export function trailSign(posts, obstacles, oak = mat(0x946034, 0.82)) {
     signX = lane(signZ) + 2.42,
     signY = height(signX, signZ);
   const sign = group(posts, signX, signY, signZ);
+  sign.name = '山路指路牌';
   sign.rotation.y = -0.32;
   box(sign, oak, 0, 0.9, 0, 0.13, 1.95, 0.13, 0.015);
   const signTex = canvasMap(256, 72, (c, w, h) => {
@@ -115,6 +116,7 @@ export function treelineForest(scene, maps, obstacles, startZ = Infinity) {
         [[x, height(x, z) - 0.18, z, size * 0.86, size, tree.phase, col(0xfff1cc)]],
         leanBias > 0.12 ? 2 : r < 0.48 ? 1 : 0,
         maps,
+        height,
       );
       obstacles.push({ x, z, r: r * 1.07, name: '树干', top: Infinity });
     }
@@ -191,7 +193,7 @@ export function treelineForest(scene, maps, obstacles, startZ = Infinity) {
   for (const geos of buckets.values()) {
     const merged = mergeGeometries(geos);
     merged.computeBoundingSphere();
-    mesh(trees, merged, bark);
+    mesh(trees, merged, bark).name = '林线树干';
     for (const g of geos) g.dispose();
   }
 
@@ -212,6 +214,7 @@ export function treelineForest(scene, maps, obstacles, startZ = Infinity) {
     const y = height(x, z) + r * 0.36;
     const geo = fracture(x + dz, n, 9, 'rib');
     const rock = mesh(scene, geo, rockMat, x, y, z);
+    rock.name = '山门苔岩';
     rock.scale.set(r * 1.08, r * hScale, r * 0.94);
     rock.rotation.set(rand(-0.2, 0.2), rand(0, TAU), rand(-0.2, 0.2));
     obstacles.push({ x, z, r: r * 0.85, top: y + r * hScale, name: '山门苔岩' });
@@ -413,9 +416,9 @@ function buildCanopy(scene, maps, trees) {
     }
     const bg = geometry(coords, indices, null, uv);
     bg.computeBoundingSphere();
-    mesh(scene, bg, bark);
+    mesh(scene, bg, bark).name = '林线树枝';
     const lg = geometry(p, faces, colors, uvs);
     lg.computeBoundingSphere();
-    mesh(scene, lg, leaf);
+    mesh(scene, lg, leaf).name = '林线树冠';
   }
 }

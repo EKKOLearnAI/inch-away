@@ -1,10 +1,11 @@
+import { barkProjection, barkRelief, birchPaper } from '../model-library/tree-bark.js';
 import { flexible } from './plant-contact.js';
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { specimen } from '../plant-library/plants.js';
 import { grove } from '../segment-03/src/botany.js';
 import { viewRange } from '../segment-03/src/visibility.js';
-import { col, mat, rand, TAU } from './lib.js';
+import { col, mat, rand, smooth, TAU } from './lib.js';
 import { skyUniforms } from './sky.js';
 import { outdoorMaterial } from './outdoor.js';
 
@@ -58,30 +59,68 @@ outdoorMaterial(caps);
 
 // Preserve the game's bark map without splitting each crown into draws
 // for bark, twigs, foliage, fruit, snow, etc. Only wood has a positive mask.
+function roadsideFinish(material) {
+  material.customProgramCacheKey = () => 'roadside-wood';
+  material.onBeforeCompile = (s) => {
+    const vary = 'varying float vWood; varying vec3 rawP; varying vec3 rawN;\n';
+    s.vertexShader =
+      'attribute float wood;\n' +
+      vary +
+      s.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
+      #include <begin_vertex>
+      vWood = wood;
+      #ifdef USE_INSTANCING
+        // Project after yaw, lean and scale. Translation is excluded so a
+        // tree keeps its grain when the scene moves between route sections.
+        rawP = mat3(instanceMatrix) * position * .78;
+        rawN = mat3(instanceMatrix) * normal;
+      #else
+        // Road prototypes have unit height in the catalogue.
+        rawP = position * 7.;
+        rawN = normal;
+      #endif
+    `,
+      );
+    s.fragmentShader =
+      vary +
+      'uniform mat4 modelMatrix;\n' +
+      s.fragmentShader
+        .replace(
+          '#include <map_fragment>',
+          `
+        vec3 Q, M;
+        if (vWood > 2.5) {
+          ${barkProjection}
+        } else if(vWood > 1.5) {
+          ${birchPaper}
+        } else if (vWood > .5) {
+          diffuseColor.rgb *= vec3(1.02,1.04,1.08) * texture2D(map, vMapUv).rgb;
+        }
+      `,
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          `
+        if (vWood > 2.5) {
+          ${barkRelief}
+        } else if (vWood > .5 && vWood < 1.5) {
+          #include <normal_fragment_maps>
+        }
+      `,
+        );
+  };
+}
+
 const timber = new WeakMap();
 function treeMaterial(maps) {
   if (!timber.has(maps)) {
     const m = foliage();
     m.map = maps.bark_brown_02_diff;
-    m.onBeforeCompile = (s) => {
-      s.vertexShader =
-        'attribute float wood; varying float vWood;\n' +
-        s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWood = wood;');
-      s.fragmentShader =
-        'varying float vWood;\n' +
-        s.fragmentShader.replace(
-          '#include <map_fragment>',
-          `
-        #ifdef USE_MAP
-        if (vWood > .5) {
-          vec3 grain = texture2D(map, vMapUv).rgb;
-          if (vWood > 1.5) diffuseColor.rgb *= .74 + 1.6 * grain.r;
-          else diffuseColor.rgb *= vec3(1.36,1.52,1.58) * grain;
-        }
-        #endif
-      `,
-        );
-    };
+    m.normalMap = maps.bark_brown_02_nor_gl;
+    roadsideFinish(m);
+    m.userData.previewSurface = roadsideFinish;
     outdoorMaterial(m, 'leaf');
     timber.set(maps, m);
   }
@@ -94,9 +133,14 @@ function model(id, variant) {
   const habitat = habitats[id];
   const age = variant === 1 ? 'young' : variant === 2 ? 'old' : 'mature';
   const source = specimen(id, {}, variant, false, 13 + 17 * variant, { road: true, habitat, age });
+  const rootRanges = [];
+  let start = 0;
   const pieces = source.children.map(({ geometry: g, name }) => {
     if (habitat) {
-      const mask = name === 'paper' ? 2 : name === 'bark' || name === 'branches' ? 1 : 0;
+      const end = start + g.attributes.position.count;
+      if (['bark', 'paper', 'velvet', 'moss'].includes(name)) rootRanges.push([start, end]);
+      start = end;
+      const mask = name === 'bark' ? 3 : name === 'paper' ? 2 : name === 'branches' ? 1 : 0;
       g.setAttribute(
         'wood',
         new T.BufferAttribute(new Uint8Array(g.attributes.position.count).fill(mask), 1),
@@ -124,19 +168,67 @@ function model(id, variant) {
     geometry.scale(scale, scale, scale);
   }
   geometry.computeBoundingSphere();
-  const result = { geometry, name: source.name, ...source.userData };
+  const result = { geometry, rootRanges, name: source.name, ...source.userData };
   models.set(key, result);
   return result;
 }
 
+// A tree in the library sits on level soil. In the scene only its root
+// collar, root tips and moss follow the individual bank under that tree.
+const prototypes = new WeakMap();
+export const plantPrototype = (geometry) => prototypes.get(geometry) ?? geometry;
+
+function settleRoots(batch, ranges, height) {
+  const source = batch.geometry;
+  const fitted = source.clone();
+  // Keep the indices, UVs and colours shared across all sites of this tree.
+  fitted.setIndex(source.index);
+  for (const [name, attr] of Object.entries(source.attributes)) {
+    if (name !== 'position' && name !== 'normal') fitted.setAttribute(name, attr);
+  }
+  const pos = fitted.attributes.position;
+  const matrix = new T.Matrix4();
+  batch.getMatrixAt(0, matrix);
+  const inverse = matrix.clone().invert();
+  const p = new T.Vector3();
+  const rise = matrix.elements[5];
+  for (const [first, end] of ranges) {
+    for (let i = first; i < end; i++) {
+      const y = pos.getY(i);
+      if (y >= 0.15) continue;
+      p.fromBufferAttribute(pos, i).applyMatrix4(matrix);
+      const target = height(p.x, p.z) - 0.068 + y * rise;
+      p.y += (target - p.y) * (1 - smooth(0.018, 0.15, y));
+      p.applyMatrix4(inverse);
+      pos.setXYZ(i, p.x, p.y, p.z);
+    }
+  }
+  fitted.computeVertexNormals();
+  fitted.computeBoundingBox();
+  fitted.computeBoundingSphere();
+  prototypes.set(fitted, source);
+  batch.geometry = fitted;
+  batch.computeBoundingSphere();
+}
+
 // Rows use the same world-space transform as the existing forest batches:
 // x,y,z, width, height, yaw, tint, lean. Tree height is measured to its tip.
-export function plantBatch(parent, id, rows, variant = 0, maps) {
+export function plantBatch(parent, id, rows, variant = 0, maps, height) {
   if (!rows.length) return;
-  const { geometry, name, ...info } = model(id, variant);
+  const { geometry, name, rootRanges, ...info } = model(id, variant);
   const tree = Boolean(habitats[id]);
-  const finish = tree ? treeMaterial(maps) : id === 'cap' ? caps : id === 'stone' ? moss : id === 'daisy' ? daisies : groundCover;
+  const finish = tree
+    ? treeMaterial(maps)
+    : id === 'cap'
+      ? caps
+      : id === 'stone'
+        ? moss
+        : id === 'daisy'
+          ? daisies
+          : groundCover;
   const batch = grove(parent, name, geometry, finish, rows, tree || id === 'cap');
+  if (height && rows.length === 1 && ['oak', 'willow', 'cherry', 'birch'].includes(id))
+    settleRoots(batch, rootRanges, height);
   batch.userData.plant = info;
   return batch;
 }
@@ -200,6 +292,7 @@ export function vergePlants(height, lane, excluded) {
       );
     }
     const material = kind ? flexible(shape.material) : shape.material;
-    return grove(parent, '', shape.geometry, material, rows, cast);
+    const name = { grass: '路边草丛', flower: '路边野花', fern: '路旁蕨丛' }[kind];
+    return grove(parent, name || shape.name || '山坡短草', shape.geometry, material, rows, cast);
   };
 }

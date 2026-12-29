@@ -17,10 +17,18 @@ npm run dev
 
 直接离线试玩时，用支持 WebGL 2 的浏览器打开 `game/index.html`。根目录的 HTML 是 Vite 模块入口，需通过开发服务运行。
 
+## 模型库
+
+在连续版左上角点 **模型库** 或按 **B**，也可在网址后加 `?models`。可按片段和类别筛选，检索名称与源码，旋转、缩放、拆看部件，切换材质、白模和线框。尺寸及材质调整只保存在当前浏览器中，支持导出参数，不会改动驾驶场景。
+
+后续新增模型统一放入 [公共模型库](game/model-library/README.md)，在 [登记表](game/model-library/registry.js) 注册并复用同一份生成逻辑。片段负责摆放与交互，历史模型保留原始来源。
+
 ## 构建和调试
 
 | 命令 | 用途 |
 | --- | --- |
+| `npm run check:models` | 检查新模型的存放路径和登记信息，网页和离线构建均会执行 |
+| `npm run test:models` | 构建网页和离线版，检查所有造型的渲染、调整保存及触屏操作 |
 | `npm run build` | 检查 TypeScript，生成可部署的网页目录 `dist/` |
 | `npm run preview` | 用本机 HTTP 服务预览构建结果 |
 | `npm run sync` | 重新构建并同步网页资源和插件到两个原生工程 |

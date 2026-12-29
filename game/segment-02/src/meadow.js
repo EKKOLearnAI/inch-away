@@ -1,3 +1,5 @@
+import { overlookBench } from '../../model-library/models/overlook-bench.js';
+import { ridgePost } from '../../model-library/models/ridge-post.js';
 import { flexible } from '../../shared/plant-contact.js';
 import { vergePlants } from '../../shared/roadside.js';
 import { cairns, nearCairn } from './cairns.js';
@@ -255,6 +257,9 @@ export function meadow(scene, maps, obstacles, startZ = Infinity) {
     material: mat(0x9e8c76, 0.94),
   };
 
+  shrub.name = '草甸灌丛';
+  leafShape.name = '草甸落叶';
+  pebble.name = '山道砂砾';
   outdoorMaterial(pebble.material);
 
   // Sectorized flora across the full ~800-unit route (18 sectors x 45u, frustum-culled per sector!)
@@ -375,6 +380,7 @@ export function meadow(scene, maps, obstacles, startZ = Infinity) {
   const paintRed = mat(0xd94326, 0.48);
 
   const structures = group(scene);
+  structures.name = '牧场围栏与护桩';
 
   // 1. Rustic meadow wooden fences along scenic bends
   for (const [side, start, end] of [
@@ -383,14 +389,17 @@ export function meadow(scene, maps, obstacles, startZ = Infinity) {
     [-1, 382, 412],
   ]) {
     let prev;
+    const fence = group(structures);
+    fence.userData.modelPart = '牧场木栅栏';
+    fence.userData.variants = true;
     for (let s = start; s <= end; s += 2.2) {
       const z = -s,
         x = lane(z) + side * 2.72,
         y = height(x, z);
-      box(structures, darkWood, x, y + 0.34, z, 0.14, 1.02, 0.14, 0.014);
+      box(fence, darkWood, x, y + 0.34, z, 0.14, 1.02, 0.14, 0.014);
       if (prev) {
         for (const dy of [0.24, 0.62]) {
-          rod(structures, oak, [prev[0], prev[1] + dy, prev[2]], [x, y + dy, z], 0.052);
+          rod(fence, oak, [prev[0], prev[1] + dy, prev[2]], [x, y + dy, z], 0.052);
         }
       }
       obstacles.push({ x, z, r: 0.14, top: y + 0.85, name: '木栅栏' });
@@ -407,10 +416,9 @@ export function meadow(scene, maps, obstacles, startZ = Infinity) {
       if ((Math.floor(s / 7.5) + (side > 0 ? 1 : 0)) % 2 !== 0) continue;
       const x = lane(z) + side * 2.68;
       const y = height(x, z);
-      const post = group(structures, x, y, z);
-      box(post, darkWood, 0, 0.38, 0, 0.14, 0.92, 0.14, 0.014);
-      box(post, paintWhite, 0, 0.72, 0, 0.148, 0.16, 0.148, 0.01);
-      box(post, paintRed, 0, 0.6, 0, 0.146, 0.055, 0.146);
+      const post = ridgePost(darkWood, paintWhite, paintRed);
+      post.position.set(x, y, z);
+      structures.add(post);
       obstacles.push({ x, z, r: 0.14, top: y + 0.85, name: '山脊护桩' });
     }
   }
@@ -422,14 +430,10 @@ export function meadow(scene, maps, obstacles, startZ = Infinity) {
   const ovZ = -overlookS;
   const ovX = lane(ovZ) - 4.25;
   const ovY = height(ovX, ovZ);
-  const bench = group(structures, ovX, ovY, ovZ);
+  const bench = overlookBench(oak, darkWood);
+  bench.position.set(ovX, ovY, ovZ);
   bench.rotation.y = 0.95;
-  box(bench, oak, 0, 0.44, 0, 1.65, 0.09, 0.46, 0.015);
-  box(bench, oak, 0, 0.84, -0.2, 1.65, 0.28, 0.07, 0.012);
-  for (const bx of [-0.62, 0.62]) {
-    box(bench, darkWood, bx, 0.22, 0, 0.1, 0.44, 0.4, 0.01);
-    box(bench, darkWood, bx, 0.64, -0.2, 0.09, 0.48, 0.08, 0.01);
-  }
+  structures.add(bench);
   obstacles.push({ x: ovX, z: ovZ, r: 0.95, top: ovY + 1.0, name: '观景长椅' });
 
   const ovSignTex = canvasMap(256, 80, (c, w, h) => {
@@ -448,6 +452,7 @@ export function meadow(scene, maps, obstacles, startZ = Infinity) {
   const ovSignX = lane(ovSignZ) - 4.1;
   const ovSignY = height(ovSignX, ovSignZ);
   const ovSign = group(structures, ovSignX, ovSignY, ovSignZ);
+  ovSign.userData.modelPart = '海拔标牌';
   ovSign.rotation.y = 0.55;
   box(ovSign, darkWood, 0, 0.85, 0, 0.12, 1.8, 0.12, 0.012);
   box(ovSign, mat(0xffffff, 0.78, 0, { map: ovSignTex }), 0, 1.45, 0.07, 1.24, 0.38, 0.06, 0.01);
@@ -475,6 +480,7 @@ export function meadow(scene, maps, obstacles, startZ = Infinity) {
     const x = lane(z) + side * 3.15;
     const y = height(x, z);
     const pole = group(scene, x, y, z);
+    pole.name = '风旗木桩';
     box(pole, darkWood, 0, 1.45, 0, 0.08, 3.0, 0.08, 0.01);
     for (let k = 0; k < 3; k++) {
       const fm = mat(pick(pennantColors), 0.78, 0, { side: T.DoubleSide });

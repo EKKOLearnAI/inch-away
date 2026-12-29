@@ -61,7 +61,7 @@ export function fracture(k, line, r) {
 
 // Sample the actual fused root surface, not an idealised cylinder.
 // Correlated patches favour sheltered, damp, upward-facing crevices.
-export function barkDetails(k, s, offset, trunk, base, white) {
+export function barkDetails(k, s, offset, trunk, base, white, soil) {
   const g = k.growth,
     q = rng(k.seed ^ 391103),
     pads = k.layer('velvet')
@@ -90,7 +90,7 @@ export function barkDetails(k, s, offset, trunk, base, white) {
   const patches = []
   for (let j = offset * 3; j < s.p.length; j += 3) {
     const p = a.fromArray(s.p, j)
-    const h = p.y - g.ground(p.x, p.z)
+    const h = p.y - soil(p.x, p.z)
     if (h < 0.004 || h > range) continue
     normal.fromArray(normals, j).normalize()
     const outward = b.copy(p).sub(trunk(max(0, min(1, p.y / height))))

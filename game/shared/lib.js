@@ -1,3 +1,4 @@
+import { rememberBatch } from '../model-library/parts.js';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -85,6 +86,7 @@ export function batch(root) {
   root.updateWorldMatrix(true, true);
   const inv = root.matrixWorld.clone().invert(),
     buckets = new Map();
+  rememberBatch(root);
   root.traverse((o) => {
     if (!o.isMesh || o.isInstancedMesh || o.material.transparent || o.geometry.attributes.color) return;
     let a = buckets.get(o.material);

@@ -1,7 +1,7 @@
 import { outdoorMaterial } from '../../shared/outdoor.js';
 import * as T from 'three';
 import { lane } from './route.js';
-import { TAU, mat, mesh, rand, vec, col, canvasMap, geometry, smooth } from './lib.js';
+import { TAU, mat, mesh, rand, setSeed, vec, col, canvasMap, geometry, smooth } from './lib.js';
 
 // Painted leaf sprays are bent around each twig; the limbs below them are solid tapered meshes.
 function leaves() {
@@ -178,7 +178,14 @@ function growStrip(scene, trees, bark, leaf) {
     }
   }
   for (const tree of trees) {
-    const { x, z, hero, shoots } = tree;
+    if (tree.hero) {
+      // Preserve the seeded placement of the surrounding forest after the
+      // cottage canopy moved to its own generator.
+      setSeed(1965038158);
+      delete tree.shoots;
+      continue;
+    }
+    const { x, z, shoots } = tree;
     const near = Math.abs(x - lane(z)) < 10.6;
     const shade = rand(0.84, 1.19);
     function tuft(o, angle, size, num) {
@@ -195,7 +202,7 @@ function growStrip(scene, trees, bark, leaf) {
       }
     }
     for (const { p: o, a, dir, length, radius } of shoots) {
-      const size = hero ? rand(1.85, 2.55) : rand(1.7, 2.54);
+      const size = rand(1.7, 2.54);
       if (!length) {
         tuft(o, a, size, 3);
         continue;
@@ -214,7 +221,7 @@ function growStrip(scene, trees, bark, leaf) {
       const elbow = o.clone().addScaledVector(reach, 0.64).add(bend);
       const tip = o.clone().add(reach);
       tip.y += length * rand(0.12, 0.39);
-      const spine = limb([o, base, elbow, tip], radius, hero ? 10 : near ? 6 : 5, near ? 6 : 4);
+      const spine = limb([o, base, elbow, tip], radius, near ? 6 : 5, near ? 6 : 4);
       const angle = Math.atan2(reach.x, reach.z);
       tuft(tip, angle, size, near ? 3 : 2);
       if (near) {
@@ -224,13 +231,12 @@ function growStrip(scene, trees, bark, leaf) {
           .clone()
           .add(vec(Math.sin(twig), rand(0.29, 0.91), Math.cos(twig)).multiplyScalar(length * 0.45));
         limb([bud, bud.clone().lerp(end, 0.48).addScaledVector(bend, 0.43), end], radius * 0.36, 5, 3);
-        tuft(end, twig, size * 0.85, hero ? 3 : 1);
-        if (!hero) spray(spine[4], 2 * angle - twig, size * 0.72, rand(-0.19, 0.56), shade * 0.87);
-        if (hero) tuft(spine[4], 2 * angle - twig, size * 0.79, 2);
+        tuft(end, twig, size * 0.85, 1);
+        spray(spine[4], 2 * angle - twig, size * 0.72, rand(-0.19, 0.56), shade * 0.87);
       }
     }
     delete tree.shoots;
   }
-  mesh(scene, geometry(coords, indices, null, uv), bark);
-  mesh(scene, geometry(p, faces, colors, uvs), leaf);
+  mesh(scene, geometry(coords, indices, null, uv), bark).name = '林间树枝';
+  mesh(scene, geometry(p, faces, colors, uvs), leaf).name = '林间树冠';
 }
