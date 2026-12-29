@@ -1,0 +1,21 @@
+{
+  "name": "inch-away",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "setup:offline": "npm ci --prefix 一寸远方/第一段路 --include=dev && npm ci --prefix 一寸远方/第二段路 --include=dev",
+    "build:offline": "npm run build:journey --prefix 一寸远方/第二段路",
+    "test": "npm run test:journey --prefix 一寸远方/第二段路"
+  },
+  "dependencies": {
+    "three": "0.160.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "typescript": "5.9.3",
+    "vite": "8.4.2"
+  }
+}
