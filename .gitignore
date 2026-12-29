@@ -16,8 +16,8 @@ demo-media/
 *.har
 
 # 早期录制的循环音轨不参与现版构建，只留在本机。
-/一寸远方/*/media/*.wav
-/一寸远方/*/src/drive-loop.m4a
+/game/*/media/*.wav
+/game/*/src/drive-loop.m4a
 
 # Native builds and local signing
 artifacts/

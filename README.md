@@ -15,7 +15,7 @@ npm run dev
 
 打开终端显示的地址。按 **W / S** 前进和倒车，**A / D** 转向，**L** 打开选段菜单，**R** 恢复跟车视角。手机上使用底部方向键和踏板。网址末尾添加 `#segment-05` 直达海岸，添加 `#portal-04` 从千灯古树门前试驾。
 
-直接离线试玩时，用支持 WebGL 2 的浏览器打开 `一寸远方/index.html`。根目录的 HTML 是 Vite 模块入口，需通过开发服务运行。
+直接离线试玩时，用支持 WebGL 2 的浏览器打开 `game/index.html`。根目录的 HTML 是 Vite 模块入口，需通过开发服务运行。
 
 ## 构建和调试
 
@@ -60,5 +60,6 @@ npm test
 ## 代码入口
 
 - `src/main.ts` 初始化贴图、缩略图和鸟鸣，`src/platform.ts` 管理前后台状态和 Android 返回键。默认的离线构建排除平台逻辑。
-- 游戏逻辑仍在 `一寸远方/` 下。路线和画面约定见[分段与接续规则](一寸远方/分段与接续规则.md)、[系列风格规范](一寸远方/系列风格规范.md)和[原版说明](一寸远方/README.md)。
+- 游戏源码在 [game](game/) 下。[journey](game/journey/) 负责连续驾驶，[shared](game/shared/) 存放通用模块。五个分集目录从 `segment-01` 到 `segment-05`，与网址中的选段编号一致。
+- 路线和画面约定见[分段与接续规则](game/分段与接续规则.md)、[系列风格规范](game/系列风格规范.md)和[原版说明](game/README.md)。
 - 初始快照来自 [douyin-games 的一寸远方目录](https://github.com/EKKOLearnAI/douyin-games/tree/c2a304921b172470cd5a4e14ba01760a03c37217/一寸远方)。未纳入旧循环音轨和其他作品。[兴趣卡工程](https://github.com/EKKOLearnAI/douyin-games/tree/main/interest-cards/acorn-post)继续独立维护。

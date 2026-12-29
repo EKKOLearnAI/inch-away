@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 
-const template = fileURLToPath(new URL('./一寸远方/第二段路/src/index.html', import.meta.url));
-const license = fileURLToPath(new URL('./一寸远方/第二段路/THREE-LICENSE.txt', import.meta.url));
+const template = fileURLToPath(new URL('./game/segment-02/src/index.html', import.meta.url));
+const license = fileURLToPath(new URL('./game/segment-02/THREE-LICENSE.txt', import.meta.url));
 const slots = '<script>window.maps=/*ASSETS*/;window.gameAudio=/*SOUNDS*/;</script><script>/*SCRIPT*/</script>';
 
 export default defineConfig({

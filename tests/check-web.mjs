@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
-import { monitorSound } from '../一寸远方/shared/check-audio.mjs';
-import { itinerary } from '../一寸远方/journey/segments.js';
+import { monitorSound } from '../game/shared/check-audio.mjs';
+import { itinerary } from '../game/journey/segments.js';
 
 async function accelerate(page, mobile) {
   if (!mobile) {

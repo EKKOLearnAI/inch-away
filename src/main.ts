@@ -1,13 +1,13 @@
 import { createLifecycle } from './platform';
-import '../一寸远方/journey/menu.css';
+import '../game/journey/menu.css';
 import './shell.css';
-import birds from '../一寸远方/第二段路/src/birds.m4a?inline';
+import birds from '../game/segment-02/src/birds.m4a?inline';
 
 // 沿用原版资源名。网页端由 Vite 管理贴图地址，鸟鸣解码器接收 data URL。
-const textures = import.meta.glob<string>('../一寸远方/第二段路/maps/*.{jpg,hdr}', {
+const textures = import.meta.glob<string>('../game/segment-02/maps/*.{jpg,hdr}', {
   eager: true, query: '?url', import: 'default',
 });
-const thumbnails = import.meta.glob<string>('../一寸远方/journey/views/*.jpg', {
+const thumbnails = import.meta.glob<string>('../game/journey/views/*.jpg', {
   eager: true, query: '?url', import: 'default',
 });
 
@@ -26,4 +26,4 @@ Object.assign(window, {
 });
 
 // 游戏启动时立即读取资源，必须在赋值之后再加载。
-void import('../一寸远方/journey/main.js');
+void import('../game/journey/main.js');
