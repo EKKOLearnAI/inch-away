@@ -81,3 +81,9 @@ npm test
 - 游戏源码在 [game](game/) 下。[journey](game/journey/) 负责连续驾驶，[shared](game/shared/) 存放通用模块。五个分集目录从 `segment-01` 到 `segment-05`，与网址中的选段编号一致。
 - 路线和画面约定见[分段与接续规则](game/分段与接续规则.md)、[系列风格规范](game/系列风格规范.md)和[原版说明](game/README.md)。
 - 初始快照来自 [douyin-games 的一寸远方目录](https://github.com/EKKOLearnAI/douyin-games/tree/c2a304921b172470cd5a4e14ba01760a03c37217/一寸远方)。未纳入旧循环音轨和其他作品。[兴趣卡工程](https://github.com/EKKOLearnAI/douyin-games/tree/main/interest-cards/acorn-post)继续独立维护。
+
+## 开源许可
+
+本仓库中的全部原创内容，包括代码、模型、图片、音频和文档，均采用 [MIT 许可证](LICENSE)。使用或分发这些内容时，请保留版权声明和许可声明。
+
+第三方内容沿用各自的许可。Three.js 的 [MIT 许可声明](game/segment-01/THREE-LICENSE.txt)已随离线页面分发。来自 Poly Haven 的环境光和贴图采用 [CC0](https://polyhaven.com/license)，详见[素材清单](game/segment-01/README.md#场景与素材)。Gradle Wrapper 采用 [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0)。
