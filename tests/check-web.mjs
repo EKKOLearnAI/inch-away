@@ -16,6 +16,99 @@ async function accelerate(page, mobile) {
   return () => send('touchEnd', []);
 }
 
+async function checkWalking(page, mobile) {
+  const change = () => mobile ? page.tap('#travel-mode') : page.keyboard.press('e');
+  const switchView = () => mobile ? page.tap('#car-view') : page.keyboard.press('v');
+  const driver = () => page.evaluate(() => journey.car.getObjectByName('小旅人驾驶员').visible);
+  assert.ok(await driver());
+  await switchView();
+  await page.waitForFunction(() => journey.state.cockpit && journey.camera.position.distanceTo(journey.car.position) < 1.1);
+  await switchView();
+  await page.waitForFunction(() => !journey.state.cockpit && journey.camera.position.distanceTo(journey.car.position) > 2);
+  await switchView();
+  const parked = await page.evaluate(() => ({ ...journey.state.ride }));
+  await change();
+  await page.waitForSelector('#walk-stick');
+  const airborne = () => page.waitForFunction(() => {
+    const { state, scene } = journey;
+    const child = scene.getObjectByName('背包小旅人');
+    return state.walker?.change && child.visible && child.scale.x < 0.83 &&
+      child.position.y > state.walker.elevation + 0.1 && !state.walker.step;
+  });
+  await airborne();
+  assert.ok(!(await driver()));
+  await page.keyboard.press('e');
+  await page.waitForFunction(() => journey.state.walker && !journey.state.walker.change);
+  assert.ok(await page.evaluate(() => !journey.state.cockpit && journey.scene.getObjectByName('背包小旅人').scale.x === 1));
+  assert.ok(!(await page.locator('#car-view').isVisible()));
+  let release;
+  if (mobile) {
+    const cdp = await page.context().newCDPSession(page);
+    const b = await page.locator('#walk-stick').boundingBox();
+    const boost = await page.locator('[data-action="hurry"]').boundingBox();
+    const point = { id: 0, x: b.x + b.width / 2, y: b.y + b.height / 2 };
+    const right = { id: 1, x: boost.x + boost.width / 2, y: boost.y + boost.height / 2 };
+    const touch = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+    await touch('touchStart', [point, right]);
+    await touch('touchMove', [{ ...point, y: point.y - b.height * 0.4 }, right]);
+    release = () => touch('touchEnd', []);
+  } else {
+    await page.keyboard.down('Shift');
+    await page.keyboard.down('w');
+    release = async () => { await page.keyboard.up('w'); await page.keyboard.up('Shift'); };
+  }
+  await page.waitForFunction(() => journey.state.walker.distance > 0.38 && journey.state.walker.speed > 1.4);
+  assert.ok(await page.evaluate(() => journey.state.walker.stamina < 1));
+  await release();
+  await page.waitForFunction(() => journey.state.walker.speed === 0);
+  const footfalls = () => page.evaluate(() => window.soundStarts.filter((s) => !s.loop && Math.abs(s.length - 0.24) < 0.001).length);
+  const heard = await footfalls();
+  assert.ok(heard > 0);
+  await page.waitForTimeout(200);
+  assert.equal(await footfalls(), heard, 'No repeated footfalls while standing still');
+  const after = await page.evaluate(() => ({ ...journey.state.ride }));
+  for (const key of ['x', 'z', 'yaw', 'distance']) assert.equal(after[key], parked[key]);
+  await change();
+  await airborne();
+  await page.waitForFunction(() => !journey.state.walker && !journey.scene.getObjectByName('背包小旅人').visible);
+  assert.ok(await driver());
+  assert.ok(await page.locator('[data-action="gas"]').isVisible());
+  console.log(mobile ? 'Touch' : 'Keyboard', 'camera, driver, transformation, stamina, footsteps and re-entry passed');
+}
+
+async function checkDriverView(page) {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.keyboard.press('e');
+  assert.ok(await page.evaluate(() => journey.state.walker && !journey.state.walker.change));
+  await page.keyboard.press('e');
+  assert.equal(await page.evaluate(() => journey.state.walker), null);
+  await page.keyboard.press('v');
+  // Cross a portal in each direction. A camera tied to the old terrain or
+  // following the transfer with a delayed spring would leave the cabin.
+  const crossed = await page.evaluate(() => {
+    const { road, camera, car, state, nearby, gateway } = journey;
+    const r = state.ride;
+    const passed = [];
+    for (const { forward, reverse } of road.itinerary.links) {
+      for (const { key, sign, source, to } of [forward, reverse]) {
+        setPose(source.x + sign * 0.08 * Math.sin(source.yaw),
+          source.z + sign * 0.08 * Math.cos(source.yaw), source.yaw);
+        const before = car.worldToLocal(camera.position.clone());
+        r.speed = sign * 2.7;
+        road.drive(r, 0.05, { gas: sign > 0, reverse: sign < 0, turn: 0, brake: false }, nearby(r.z));
+        drawFrame(0.05);
+        const after = car.worldToLocal(camera.position.clone());
+        if (state.cockpit && road.itinerary.at(r.z).id === to && after.distanceTo(before) < 1e-6 &&
+          camera.matrixWorld.elements.every(Number.isFinite) && gateway.pulse.x === 0.5 && gateway.pulse.y === 0.5)
+          passed.push(key);
+      }
+    }
+    return passed;
+  });
+  assert.deepEqual(crossed, itinerary.links.flatMap(({ forward, reverse }) => [forward.key, reverse.key]));
+  console.log('Reduced motion and first-person camera across all eight portal directions passed');
+}
+
 async function checkPage(page, url, mobile) {
   const errors = [];
   const origin = new URL(url).origin;
@@ -30,12 +123,20 @@ async function checkPage(page, url, mobile) {
   await page.waitForFunction(() => window.sceneReady || document.body.innerText.includes('失败'), null, { timeout: 90000 });
   assert.deepEqual(errors, []);
   assert.ok(await page.evaluate(() => window.sceneReady && window.inchAway.active));
+  await checkWalking(page, mobile);
   const pose = () => page.evaluate(() => ({ ...journey.state.ride }));
   const start = await pose();
   const release = await accelerate(page, mobile);
   await page.waitForFunction(() => journey.state.ride.speed > 0 && window.soundStarts.some(
     (s) => s.loop && Math.round(s.length) === 31,
   ));
+  if (!mobile) {
+    await page.keyboard.press('v');
+    await page.waitForFunction(() => journey.state.cockpit && journey.state.ride.speed > 0);
+    await page.keyboard.press('e');
+    assert.equal(await page.evaluate(() => journey.state.walker), null);
+    await page.keyboard.press('v');
+  }
   await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
   await page.waitForFunction(() => !inchAway.active && master.context.state === 'suspended');
   const paused = await pose();
@@ -51,6 +152,8 @@ async function checkPage(page, url, mobile) {
   assert.equal((await pose()).z, paused.z);
 
   const select = (selector) => mobile ? page.tap(selector) : page.click(selector);
+  await select('#travel-mode');
+  await page.waitForSelector('#walk-stick');
   await select('#choose-segment');
   await page.waitForSelector('#segments[open]');
   assert.equal(await page.locator('#segments [data-segment]').count(), itinerary.list.length);
@@ -59,7 +162,10 @@ async function checkPage(page, url, mobile) {
   await select('#segments [data-segment="05"]');
   await page.waitForSelector('#segments', { state: 'hidden' });
   assert.equal(new URL(page.url()).hash, '#segment-05');
+  assert.equal(await page.evaluate(() => journey.state.walker), null);
+  assert.ok(await page.locator('[data-action="gas"]').isVisible());
   assert.equal((await pose()).z, itinerary.byHash.get('#segment-05').start.z);
+  if (!mobile) await checkDriverView(page);
   assert.deepEqual(errors, []);
   console.log(mobile ? 'Touch' : 'Keyboard', 'driving, background release, sound, picker and local assets passed');
 }
