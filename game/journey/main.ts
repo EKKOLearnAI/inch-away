@@ -2,7 +2,9 @@ import { MeshStandardMaterial, CanvasTexture, WebGLRenderTarget, type Perspectiv
 import type { Door } from './segments.ts';
 import type { Ride, DriveInput, Obstacle } from '../shared/motion.ts';
 import { modelLibrary } from '../model-library/panel.ts';
-import { scarfWind, traveler } from '../model-library/models/traveler.ts';
+import { scarfWind } from '../model-library/models/traveler.ts';
+import { travelers } from './travelers.ts';
+import { seating, type TravelerChoice } from './seating.ts';
 import { cockpit, driverView } from './cockpit.ts';
 import { walkControls } from './walk-controls.ts';
 import { cameraHandoff, poseTraveler, walkingCamera } from './on-foot.ts';
@@ -95,13 +97,13 @@ async function init() {
     openness,
   });
   const params = new URLSearchParams(location.search);
-  const person = review ? traveler() : null;
+  const hikers = review ? travelers(scene) : null;
   const cabin = review ? cockpit(car) : null;
   const wind = review ? scarfWind() : null;
   const handoff = cameraHandoff(camera);
-  if (person) scene.add(person.root, wind.motes);
+  if (wind) scene.add(wind.motes);
   const snow = powder(scene, car, road.height);
-  const mirror = puddleMirror(scene, renderer, camera, car, handheld, person?.root);
+  const mirror = puddleMirror(scene, renderer, camera, car, handheld, hikers ? [hikers.original.root, hikers.girl.root] : []);
   car.setDirt(Number(params.get('dirt')));
   // Tiny blades and petals are only needed in the main view and its shadows.
   // Keep larger plants, trunks, bridge and landmarks in reflected views.
@@ -149,7 +151,7 @@ async function init() {
     ? collectModels(scene, { woods, climb, fields, highlands, grove, coast: coast.root, car }, road.itinerary, maps)
     : null;
   collectParts(false);
-  const prints = person ? footprints(scene, road.height) : null;
+  const prints = hikers ? footprints(scene, road.height) : null;
   const bootHeight = (x: number, z: number) => road.height(x, z) + snow.pack.rise(x, z) * 0.9;
   const nearby = obstacleIndex(obstacles);
   const showWoods = sceneryIndex(woods, (o, lo) => {
@@ -163,7 +165,7 @@ async function init() {
   const route = {
     ...road,
     nearby,
-    walkControls: person ? walkControls : null,
+    walkControls: hikers ? walkControls : null,
     footing: (x: number, z: number) => road.height(x, z) + undisturbed(x, z) * 0.88,
     drive: (r: Ride, dt: number, input: DriveInput, obstacles: readonly Obstacle[]) =>
       road.drive(r, dt, input, obstacles, nearby),
@@ -215,19 +217,25 @@ async function init() {
       for (const restore of putBack) restore();
     }
   }
-  function compose(view: { ride: Ride; walker?: Walker; cockpit?: boolean; spin: number; lift: number; zoom: number }, dt = 0) {
+  let previousDriver: TravelerChoice = 'original';
+  function compose(view: { ride: Ride; walker?: Walker; driver: TravelerChoice; cockpit?: boolean; spin: number; lift: number; zoom: number }, dt = 0) {
     const { ride, walker } = view;
     const { x, yaw, steer, distance, brake } = ride;
     const subject = walker ?? ride;
     const z = subject.z;
     car.park(x, ride.z, yaw, snow.support);
-    if (person) {
+    const changed = previousDriver !== view.driver || !!walker?.change;
+    previousDriver = view.driver;
+    const seats = seating(view.driver, walker);
+    const person = seats.outside ? hikers[seats.outside] : null;
+    if (hikers) {
       wind.motes.visible = false;
-      person.root.visible = !!walker;
-      if (walker) poseTraveler(person, walker, bootHeight, car, wind);
-      cabin(ride, !walker, view.cockpit);
+      hikers.original.root.visible = seats.outside === 'original';
+      hikers.girl.root.visible = seats.outside === 'girl';
+      if (person) poseTraveler(person, walker, bootHeight, car, wind, seats);
+      cabin(ride, view.cockpit, seats, view.spin);
     }
-    const focusPoint = walker ? person.root.position : car.position;
+    const focusPoint = person?.root.position ?? car.position;
     menu?.update(z);
     const s = -z,
       open = openness(s);
@@ -259,7 +267,7 @@ async function init() {
     const scale = capture ? 1 : quality(s, dt, subject.speed);
     sun(
       focusPoint,
-      previousSteer !== steer || !!walker?.stride || !!walker?.change || camera.userData.inside !== !!view.cockpit || (dt > 0 && movingShadows),
+      changed || previousSteer !== steer || !!walker?.stride || camera.userData.inside !== !!view.cockpit || (dt > 0 && movingShadows),
       scale < 1 && segment.id === '04' ? dt : 0,
     );
     previousSteer = steer;
@@ -276,13 +284,13 @@ async function init() {
     car.updateSnow();
     snow.update(ride, dt, walker);
     const inside = !!view.cockpit;
-    const walking = !!walker && !walker.change?.boarding;
+    const walking = !!walker && walker.change?.kind !== 'board';
     handoff.begin(walking, inside || camera.userData.inside ? 0 : dt);
     camera.userData.inside = inside;
     const depth = inside
       ? driverView(camera, car, view)
       : walking
-        ? walkingCamera(camera, person.root, view, nearby(z), route, dt)
+        ? walkingCamera(camera, hikers[seats.passenger].root, view, nearby(z), route, dt)
         : orbitCamera(camera, car, walker ? { ...view, walker: null } : view, nearby(ride.z), route, dt);
     const focus = handoff.finish(depth, dt);
     const portalActive = gateway.update(subject, dt, glimpse);
@@ -294,7 +302,7 @@ async function init() {
     if (highlands.visible && enclosed < 1) updateLakes(camera, dt);
     car.reflect(renderer, dt);
     if (beach) coast.reflect();
-    mirror.update();
+    mirror.update(changed);
     render(focus, open, scale);
     return sceneFps(
       activeSky || open > 0.08 || drying,

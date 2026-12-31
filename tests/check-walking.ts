@@ -11,13 +11,18 @@ import { MeshStandardMaterial } from 'three';
 const flat = { nearby: (): Obstacle[] => [], footing: () => 0 };
 const park = () => vehicleState({ x: 0, z: 8, yaw: 0 }, itinerary.last.exitZ);
 
-test('行车中不能下车，驾驶侧被挡住时改用另一侧，四周被堵时留在车内', () => {
+test('停稳后副驾优先从右边下车，司机从左边下车，检查两侧的安全落点', () => {
   const car = park();
   assert.equal(leaveCar(flat, { ...car, speed: -0.1 }), null);
-  const tree = { x: -1.16, z: 8, r: 0.33, name: '树' };
+  assert.equal(leaveCar(flat, car)?.x, 1.16);
+  assert.equal(leaveCar(flat, car, 'driver')?.x, -1.16);
+  const tree = { x: -1.16, z: 8, r: 0.57, name: '树' };
   const route = { ...flat, nearby: () => [tree] };
-  const p = leaveCar(route, car);
+  const p = leaveCar(route, car, 'driver');
   assert.ok(p && p.x > 0 && canBoard(car, p));
+  const right = { ...flat, nearby: () => [{ ...tree, x: 1.16 }] };
+  const fallback = leaveCar(right, car);
+  assert.ok(fallback && fallback.x < 0 && canBoard(car, fallback));
   assert.equal(leaveCar({ ...flat, nearby: () => [{ ...tree, r: 5 }] }, car), null);
   assert.equal(leaveCar({ ...flat, footing: (x, z) => (x || z !== 8 ? -2 : 0) }, car), null);
 });
@@ -28,7 +33,7 @@ test('步行绕开车身、障碍物和断崖，移动后仍能原路上车', ()
     nearby: () => [{ x: -1.16, z: 5.4, r: 0.28, name: '路桩' }],
     footing: (_x: number, z: number) => z > 8.4 ? -1 : z / 12,
   };
-  const p = leaveCar(route, car);
+  const p = leaveCar(route, car, 'driver');
   assert.ok(p);
   walk(route, car, p, 3, 0, 0, 1);
   assert.equal(p.blocked, '路桩');
@@ -44,7 +49,7 @@ test('步行绕开车身、障碍物和断崖，移动后仍能原路上车', ()
 });
 
 test('正面受阻保留原因，沿车身斜走、松开方向和转身离开时清除', () => {
-  const car = park(), p = leaveCar(flat, car);
+  const car = park(), p = leaveCar(flat, car, 'driver');
   assert.ok(p);
   walk(flat, car, p, 0.6, 0, 1, 0);
   assert.equal(p.blocked, '小黄车');
@@ -63,14 +68,14 @@ test('正面受阻保留原因，沿车身斜走、松开方向和转身离开�
 });
 
 test('步行受阻能区分陡坡、林地边缘和海岸深水区', () => {
-  const car = park(), p = leaveCar(flat, car);
+  const car = park(), p = leaveCar(flat, car, 'driver');
   assert.ok(p);
   walk({ ...flat, footing: (_, z) => z < 7.9 ? 1 : 0 }, car, p, 0.3, 0, 0, 1);
   assert.equal(p.blocked, '陡坡');
   walk(flat, car, p, 10, 0, -1, 0, true);
   assert.equal(p.blocked, '林地边缘');
   const coast = vehicleState(itinerary.last.start, itinerary.last.exitZ);
-  const beach = leaveCar(flat, coast);
+  const beach = leaveCar(flat, coast, 'driver');
   assert.ok(beach);
   walk(flat, coast, beach, 3, -coast.follow, -1, 0);
   assert.equal(beach.blocked, '深水区');
@@ -79,7 +84,7 @@ test('步行受阻能区分陡坡、林地边缘和海岸深水区', () => {
 test('五个起点均可下车，移动跟随视角，斜向不加速', () => {
   for (const { start } of itinerary.list) {
     const car = vehicleState(start, itinerary.last.exitZ);
-    const p = leaveCar(flat, car);
+    const p = leaveCar(flat, car, 'driver');
     assert.ok(p && canBoard(car, p));
     // Step diagonally toward the road, away from the narrow snow shoulder.
     walk(flat, car, p, 0.2, -car.follow, 1, 1);
@@ -122,7 +127,7 @@ test('落脚与步幅同步。停下和抵住车身时不会连续制造脚印',
   assert.ok(steps.every((s, i) => !i || Math.abs(steps[i - 1].z - s.z - 0.34) < 0.002));
   walk(flat, car, p, 1 / 60, 0, 0, 0);
   assert.equal(p.step, null);
-  const blocked = leaveCar(flat, car);
+  const blocked = leaveCar(flat, car, 'driver');
   assert.ok(blocked);
   for (let i = 0; i < 60; i++) walk(flat, car, blocked, 1 / 60, 0, 1, 0);
   assert.equal(blocked.speed, 0);
@@ -181,7 +186,7 @@ test('小跑只消耗移动中的体力，耗尽后平稳降速，恢复四成�
   assert.ok(p.speed > 2.46);
   move(360, 0, false);
   assert.equal(p.stamina, 1);
-  const blocked = leaveCar(flat, car);
+  const blocked = leaveCar(flat, car, 'driver');
   assert.ok(blocked);
   walk(flat, car, blocked, 1, 0, 1, 0);
   for (let i = 0; i < 60; i++) walk(flat, car, blocked, 1 / 60, 0, 1, 0, true);

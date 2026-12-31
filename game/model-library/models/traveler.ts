@@ -29,14 +29,46 @@ function outdoorFabric(material: T.MeshStandardMaterial) {
 // Local -Z is forward, just like the Beetle. Keep the joints outside the
 // rigid batches so the library and the animated figure share the same meshes.
 export function traveler(seated = false) {
-  const root = modelRoot('traveler', seated ? '握着方向盘' : '麦黄帽与旧皮包');
-  if (seated) root.name = '小旅人驾驶员';
-  const felt = mat(0xffba30, 0.92), band = mat(0xa35624);
-  const wool = mat(0xc63720, 0.95), stripe = mat(0xffdf96);
-  const jacket = mat(0x22726e, 0.83), hem = mat(0x12494b), pants = mat(0x344153);
+  const root = modelRoot('traveler', seated ? '车内坐姿' : '麦黄帽与旧皮包');
+  if (seated) root.name = '背包小旅人（车内）';
+  const model = travelerBody(root, seated);
+  const { head, colors: { hair, felt, band, white } } = model;
+  for (let i = -3; i <= 3; i++) {
+    const a = i * 0.405;
+    ball(head, hair, 0.193 * Math.sin(a), -0.05, 0.175 * Math.cos(a) + 0.023, 0.069, 0.092, 0.058);
+    ball(head, hair, 0.19 * Math.sin(a), 0.069 + i * 0.004, -0.18 * Math.cos(a) - 0.026,
+      0.071, 0.038, 0.051).rotation.z = 0.16;
+  }
+  const hat = group(head, 0, 0.112, 0.014);
+  hat.rotation.set(0.065, 0, -0.055);
+  ball(hat, felt, 0, 0, 0, 0.326, 0.037, 0.312, 36);
+  ball(hat, felt, 0, 0.045, 0, 0.251, 0.175, 0.246, 36);
+  cyl(hat, band, 0, 0.061, 0, 0.254, 0.056, 0.247, 48);
+  ball(hat, band, 0, 0.22, 0, 0.029, 0.013, 0.029);
+  // A daisy tucked into the hatband.
+  const flower = group(hat, -0.215, 0.091, -0.126);
+  flower.rotation.y = 1.04;
+  for (let i = 0; i < 6; i++) {
+    const a = i * Math.PI / 3;
+    ball(flower, white, 0.032 * Math.sin(a), 0.032 * Math.cos(a), 0, 0.018, 0.027, 0.012, 12).rotation.z = -a;
+  }
+  ball(flower, felt, 0, 0, -0.012, 0.024);
+  batch(head);
+
+  return model;
+}
+
+// Both travelers share their proportions, articulated joints and backpack.
+export function travelerBody(root: T.Group, seated: boolean, palette = {
+  hat: 0xffba30, band: 0xa35624, scarf: 0xc63720, coat: 0x22726e, trim: 0x12494b,
+  blanket: 0x93b4a1, hair: 0x432117,
+}) {
+  const felt = mat(palette.hat, 0.92), band = mat(palette.band);
+  const wool = mat(palette.scarf, 0.95), stripe = mat(0xffdf96);
+  const jacket = mat(palette.coat, 0.83), hem = mat(palette.trim), pants = mat(0x344153);
   const leather = mat(0x9d4524, 0.54), dark = mat(0x52291e, 0.54), flap = mat(0xc26732);
-  const brass = mat(0xf6bd59, 0.32, 0.58), canvas = mat(0x93b4a1);
-  const hair = mat(0x432117, 0.83), skin = mat(0xffbd85), cheeks = mat(0xf68b65);
+  const brass = mat(0xf6bd59, 0.32, 0.58), canvas = mat(palette.blanket);
+  const hair = mat(palette.hair, 0.83), skin = mat(0xffbd85), cheeks = mat(0xf68b65);
   const eyes = mat(0x221417, 0.27), white = mat(0xfff4d3);
   if (seated) {
     for (const fabric of [felt, band, skin, wool, hair, jacket, white, cheeks]) {
@@ -87,28 +119,6 @@ export function traveler(seated = false) {
     ball(head, cheeks, side * 0.134, -0.082, -0.198, 0.033, 0.016, 0.009).rotation.y = -side * 0.58;
   }
   tube(head, hair, [[-0.034, -0.089, -0.234], [0, -0.101, -0.231], [0.034, -0.089, -0.234]], 0.006, 10);
-  for (let i = -3; i <= 3; i++) {
-    const a = i * 0.405;
-    ball(head, hair, 0.193 * Math.sin(a), -0.05, 0.175 * Math.cos(a) + 0.023, 0.069, 0.092, 0.058);
-    ball(head, hair, 0.19 * Math.sin(a), 0.069 + i * 0.004, -0.18 * Math.cos(a) - 0.026,
-      0.071, 0.038, 0.051).rotation.z = 0.16;
-  }
-  const hat = group(head, 0, 0.112, 0.014);
-  hat.rotation.set(0.065, 0, -0.055);
-  ball(hat, felt, 0, 0, 0, 0.326, 0.037, 0.312, 36);
-  ball(hat, felt, 0, 0.045, 0, 0.251, 0.175, 0.246, 36);
-  cyl(hat, band, 0, 0.061, 0, 0.254, 0.056, 0.247, 48);
-  ball(hat, band, 0, 0.22, 0, 0.029, 0.013, 0.029);
-  // A daisy tucked into the hatband.
-  const flower = group(hat, -0.215, 0.091, -0.126);
-  flower.rotation.y = 1.04;
-  for (let i = 0; i < 6; i++) {
-    const a = i * Math.PI / 3;
-    ball(flower, white, 0.032 * Math.sin(a), 0.032 * Math.cos(a), 0, 0.018, 0.027, 0.012, 12).rotation.z = -a;
-  }
-  ball(flower, felt, 0, 0, -0.012, 0.024);
-  batch(head);
-
   const limbs = [-1, 1].map((side) => {
     const arm = group(body, side * 0.184, 0.251);
     arm.rotation.z = side * 0.15;
@@ -142,7 +152,9 @@ export function traveler(seated = false) {
     return { side, arm, elbow, leg, shin, boot, contact };
   });
   root.visible = seated;
-  return { root, body, coat, head, scarf, limbs };
+  const colors = { hair, felt, band, white, brass, jacket, wool, eyes };
+  const braids: { side: number; top: T.Group; tip: T.Group }[] = [];
+  return { root, body, coat, head, scarf, limbs, colors, braids };
 }
 
 // A brief spiral of sunlit flecks around the traveler. These are particles,

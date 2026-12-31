@@ -5,14 +5,14 @@ import { mirrorView } from './mirror.ts';
 
 // Reuse the windows' environment map for the trees and sky. Only the car
 // needs a second viewpoint, and only where it can reflect in standing water.
-export function puddleMirror(scene, renderer, camera, car, handheld, traveler = null) {
+export function puddleMirror(scene, renderer, camera, car, handheld, travelers: T.Group[] = []) {
   camera.layers.enable(3);
   const eye = new T.PerspectiveCamera();
   eye.layers.set(4);
   scene.traverse((o) => {
     if (o.isLight) o.layers.enable(4);
   });
-  for (const body of [car, traveler]) {
+  for (const body of [car, ...travelers]) {
     body?.traverse((o) => {
       if (o.isMesh && !o.material.transparent) o.layers.enable(4);
     });
@@ -38,8 +38,8 @@ export function puddleMirror(scene, renderer, camera, car, handheld, traveler = 
   const frustum = new T.Frustum(),
     matrix = new T.Matrix4(),
     sphere = new T.Sphere();
-  function update() {
-    const subject = traveler?.visible ? traveler : car;
+  function update(changed = false) {
+    const subject = travelers.find((t) => t.visible) ?? car;
     const { x, z } = subject.position;
     // The reflected silhouette stretches from the wheels towards the eye.
     // Skip the car pass for pools ahead of both the car and its reflection.
@@ -73,7 +73,7 @@ export function puddleMirror(scene, renderer, camera, car, handheld, traveler = 
     if (!nearest) return;
     subject.updateMatrix();
     if (
-      lastPack === Math.floor(surface.value.x * 15) &&
+      !changed && lastPack === Math.floor(surface.value.x * 15) &&
       lastLight === scene.userData.lightVersion &&
       previous.equals(camera.matrixWorld) &&
       lens.equals(camera.projectionMatrix) &&

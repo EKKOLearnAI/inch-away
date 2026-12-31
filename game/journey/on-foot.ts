@@ -1,6 +1,7 @@
 import type { scarfWind, traveler } from '../model-library/models/traveler.ts';
 import { localPoint } from './passage.ts';
-import { driverScale, seat } from './cockpit.ts';
+import { driverScale, driverSeat, passengerSeat } from './cockpit.ts';
+import type { Seating } from './seating.ts';
 import { clamp, smooth, vec } from '../shared/lib.ts';
 import { placeCamera } from '../shared/orbit.ts';
 import { bootPose, type Walker } from './walking.ts';
@@ -47,6 +48,7 @@ export function poseTraveler(
   footing: (x: number, z: number) => number,
   car: Group,
   wind: ReturnType<typeof scarfWind>,
+  seats: Seating,
 ) {
   const { root, head, body, scarf, limbs } = model;
   root.position.set(p.x, p.elevation, p.z);
@@ -56,14 +58,17 @@ export function poseTraveler(
   if (p.change) {
     // Retrace the same arc in both directions. First shrink to pass through
     // the nearest window, then catch the wind outside the car.
-    const phase = p.change.boarding ? 1 - p.change.progress : p.change.progress;
+    const phase = seats.flight;
+    const seat = seats.outside === seats.driver ? driverSeat : passengerSeat;
     const seated = 1 - smooth(0, 0.16, phase);
     const t = Math.max(0, (phase - 0.16) / 0.84);
     const { x, z } = car.position;
     const local = localPoint({ x, z, yaw: car.rotation.y }, p.x, p.z);
     const side = Math.sign(local.x) || -1;
-    const end = Math.abs(local.z) > 1.45;
-    const pane = vec(end ? 0 : side * 0.59, 1.14, end ? (local.z > 0 ? 1.24 : -0.76) : -0.12);
+    // When departing from the far side, pass through the windscreen
+    // instead of sending a shrinking traveler through the other person.
+    const end = Math.abs(local.z) > 1.45 || side * seat.x < 0;
+    const pane = vec(end ? seat.x : side * 0.59, 1.14, end ? (local.z > 1.45 ? 1.24 : -0.76) : -0.12);
     car.localToWorld(pane.lerp(seat, seated));
     const air = Math.min(1, t / 0.8);
     const arc = Math.sin(air * Math.PI);
@@ -93,6 +98,15 @@ export function poseTraveler(
   body.rotation.set(-0.078 * p.stride - (0.22 + 0.028 * compression) * run - 0.23 * crouch,
     twist, 0.043 * sway + 0.046 * run * Math.sin(phase) + 0.14 * gust);
   head.rotation.set(0.052 * p.stride + 0.175 * run + 0.18 * gust, -0.65 * twist, -0.028 * sway - 0.12 * gust);
+  // The ends follow the shoulders a little later than the roots. Fan the
+  // plaits out past the sleeves and let the gust lift them on dismount.
+  for (const { side, top, tip } of model.braids) {
+    const lift = p.stride * (0.1 + 0.08 * Math.sin(phase * 2 - 0.45)) + 0.19 * run;
+    top.rotation.x = -0.42 - lift - 0.55 * gust;
+    top.rotation.z = side * (0.48 + 0.1 * run + 0.27 * gust) + 0.09 * sway;
+    tip.rotation.x = 0.26 - 0.19 * Math.sin(phase * 2 - 1.4) * p.stride - 0.17 * run - 0.42 * gust;
+    tip.rotation.z = -side * 0.25 + 0.16 * Math.cos(phase - 0.73) * p.stride;
+  }
   scarf.rotation.x = -0.42 - 0.65 * p.stride - 0.21 * sway - (0.52 + 0.19 * compression) * run - 1.25 * gust;
   for (const { side, arm, elbow, leg, shin, boot, contact } of limbs) {
     const { z, lift, pitch } = bootPose(p, side);

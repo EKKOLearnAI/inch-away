@@ -1,4 +1,5 @@
 import type { Walker } from '../../journey/walking.ts';
+import type { TravelerChoice } from '../../journey/seating.ts';
 import { destination } from '../../segment-03/src/route.ts';
 import { drivingFrames, motionFps } from '../../shared/frames.ts';
 import { audioSystem } from './sound.ts';
@@ -76,7 +77,8 @@ export function controls(el, compose, capture, obstacles, route) {
   }
   const ride = departure(loadStartPose());
   const sound = audioSystem(ride);
-  const state = { spin: 0, lift: 0, zoom: 1, ride, walker: null as Walker | null, cockpit: false };
+  const state = { spin: 0, lift: 0, zoom: 1, ride, walker: null as Walker | null, cockpit: false,
+    driver: 'original' as TravelerChoice };
   const keys = new Set(),
     presses = new Map(),
     pointers = new Map();

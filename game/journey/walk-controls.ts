@@ -1,4 +1,5 @@
 import { canBoard, leaveCar, walk, type Walker } from './walking.ts';
+import { durations } from './seating.ts';
 import type { Ride } from '../shared/motion.ts';
 
 function blockedHint(reason: string, touch: boolean) {
@@ -115,7 +116,7 @@ export function walkControls(
     if (button.dataset.mode !== mode) {
       button.dataset.mode = mode;
       label.textContent = !p ? '下车' : mode === 'drive' ? '上车' : '找车';
-      button.title = label.textContent + ' (E)';
+      button.title = (!p ? '副驾下车' : mode === 'drive' ? '回到副驾' : '找车') + ' (E)';
     }
     if (mode === 'compass') arrow.style.transform = 'rotate(' + (state.spin - towardCar(p)) + 'rad)';
   }
@@ -157,12 +158,12 @@ export function walkControls(
       ride.brake = false;
       state.cockpit = false;
       state.walker = next;
-      if (!reduced.matches) next.change = { boarding: !!p, progress: 0 };
+      if (!reduced.matches) next.change = { kind: p ? 'board' : 'exit', progress: 0 };
       else if (p) reset();
       state.spin = state.lift = 0;
       state.zoom = 1;
       hud.classList.toggle('walking', !!state.walker);
-      hint(p ? '已上车' : touch.matches ? '摇杆行走 · 按住小跑' : 'WASD 行走 · 按住 Shift 小跑');
+      hint(p ? '已回到副驾' : touch.matches ? '摇杆行走 · 按住小跑' : 'WASD 行走 · 按住 Shift 小跑');
     }
     update();
     queue();
@@ -179,11 +180,11 @@ export function walkControls(
     tick(dt: number, right: number, forward: number, brisk: boolean) {
       const p = state.walker;
       if (p.change) {
-        const { boarding } = p.change;
-        p.change.progress += dt / (boarding ? 0.72 : 0.86);
+        const { kind } = p.change;
+        p.change.progress += dt / durations[kind];
         if (p.change.progress < 1) return true;
         p.change = null;
-        if (boarding) {
+        if (kind === 'board') {
           clearInput();
           reset();
           return true;

@@ -1,6 +1,7 @@
 import type { Pose, Ride, Obstacle } from '../shared/motion.ts';
 import { localPoint } from './passage.ts';
 import { itinerary } from './segments.ts';
+import type { SeatChange } from './seating.ts';
 
 export interface Footfall extends Pose {
   side: number;
@@ -25,7 +26,7 @@ export interface Walker extends Pose {
   haste: number;
   phase: number;
   run: number;
-  change?: { boarding: boolean; progress: number };
+  change?: SeatChange;
   step?: Footfall;
   immersion?: number;
   wetSoles?: number;
@@ -91,10 +92,11 @@ function blockedBy(route: Ground, car: Ride, x: number, z: number) {
   return null;
 }
 
-export function leaveCar(route: Ground, car: Ride): Walker | null {
+export function leaveCar(route: Ground, car: Ride, seat: 'passenger' | 'driver' = 'passenger'): Walker | null {
   if (car.speed) return null;
   const c = Math.cos(car.yaw), s = Math.sin(car.yaw);
-  for (const [side, along] of [[-1.16, 0], [1.16, 0], [-1, 0.65], [1, 0.65], [0, 1.94], [0, -1.94]]) {
+  const sideX = seat === 'passenger' ? 1 : -1;
+  for (const [side, along] of [[1.16 * sideX, 0], [sideX, 0.65], [-1.16 * sideX, 0], [-sideX, 0.65], [0, 1.94], [0, -1.94]]) {
     const x = car.x + side * c + along * s, z = car.z - side * s + along * c;
     if (blockedBy(route, car, x, z)) continue;
     const elevation = route.footing(x, z);

@@ -26,6 +26,9 @@ async function checkCatalog(page) {
       !m.versions || !m.source.startsWith('game/') || !existsSync(new URL('../' + m.source, import.meta.url)),
   );
   assert.deepEqual(missing, [], '所有造型须登记真实的源码路径');
+  for (const id of ['traveler', 'braided-traveler']) {
+    assert.equal(entries.find((m) => m.modelId === id)?.versions, 2, id + ' 应有步行和驾驶两种造型');
+  }
   for (const [id, meta] of Object.entries(registry)) {
     assert.ok(
       entries.some((m) => m.modelId === id && m.source === 'game/model-library/models/' + id + '.ts'),
