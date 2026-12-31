@@ -294,6 +294,7 @@ async function init() {
         ? walkingCamera(camera, hikers[seats.passenger].root, view, nearby(z), route, dt)
         : orbitCamera(camera, car, walker ? { ...view, walker: null } : view, nearby(ride.z), route, dt);
     const focus = handoff.finish(depth, dt);
+    camera.userData.focusAhead = exchanging ? 0 : handoff.focusAhead;
     const portalActive = gateway.update(subject, dt, glimpse);
     if (fields.visible) updateMeadow(dt, z);
     if (highlands.visible) showPass(z, dt, car, subject);

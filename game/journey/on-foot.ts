@@ -15,6 +15,9 @@ export function cameraHandoff(camera: PerspectiveCamera) {
   let onFoot = false, elapsed = 1, fov = 0, depth = 0;
   return {
     get active() { return elapsed < 1; },
+    // Keep the cottage steps in focus from the starting spot on foot.
+    // Ease the extra depth in and out with the camera move.
+    get focusAhead() { return 7.6 * smooth(0, 1, onFoot ? elapsed : 1 - elapsed); },
     begin(walking: boolean, dt: number) {
       if (!dt || reduced.matches) elapsed = 1;
       else if (walking !== onFoot) {

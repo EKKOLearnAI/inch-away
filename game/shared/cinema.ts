@@ -198,18 +198,22 @@ const lensPass = (lensSamples: number) =>
   `
  uniform vec3 lensPosition;
  uniform bool insideCar;
+ uniform float focusAhead;
  float coc(float z){
    // Keep nearby instruments legible while focusing down the road.
    if(insideCar) return .00135*(1.-smoothstep(.17,.43,z));
    // Keep the near focus falloff. Past the open road the lens is focused at infinity.
    if(z>far-4.) return 0.;
-   float blur = max(0.,abs(1.-focus/z)-.15*proximity)/proximity;
+   // Extend only the far side of the sharp band. Foreground falloff and
+   // atmospheric depth still use the actual distance to the subject.
+   float defocus = abs(1.-clamp(z,focus,focus+focusAhead)/z);
+   float blur = max(0.,defocus-.15*proximity)/proximity;
    float wide = max(altitude,.81*smoothstep(1360.,1410.,-lensPosition.z))*smoothstep(focus,focus*1.6,z);
    float radius = min(.019,blur*.022);
    float alpine = min(.0016,blur*.006)*(1.-smoothstep(16.,55.,z));
    float woodland=smoothstep(1360.,1410.,-lensPosition.z);
    float edge=mix(.0037,.00105,smoothstep(.25,.81,z/focus));
-   float forestLens=min(edge,max(0.,abs(1.-focus/z)-.23)*.0047);
+   float forestLens=min(edge,max(0.,defocus-.23)*.0047);
    return (1.-.89*lookingUp)*min(1.,px.y/px.x*.8+.2)*mix(mix(radius,alpine,wide),forestLens,woodland);
  }
  void main(){
@@ -321,6 +325,7 @@ export function cinema(
     'frustum',
     'px',
     'focus',
+    'focusAhead',
     'viewToLight',
     'sun',
     'sunShadow',
@@ -384,6 +389,7 @@ export function cinema(
     renderer.render(scene, camera);
     u.far.value = camera.far;
     u.focus.value = focus * 0.991;
+    u.focusAhead.value = camera.userData.focusAhead ?? 0;
     u.altitude.value = altitude;
     u.lookingUp.value = camera.userData.lookingUp;
     u.proximity.value = camera.userData.proximity;

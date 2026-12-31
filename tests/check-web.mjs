@@ -20,6 +20,7 @@ async function checkWalking(page, mobile) {
   const change = () => mobile ? page.tap('#travel-mode') : page.keyboard.press('e');
   const switchView = () => mobile ? page.tap('#car-view') : page.keyboard.press('v');
   const swap = () => mobile ? page.tap('#switch-traveler') : page.keyboard.press('g');
+  const focusAhead = () => page.evaluate(() => journey.camera.userData.focusAhead);
   const seats = () => page.evaluate(() => {
     const seated = journey.car.children.filter((o) => o.visible && o.userData.modelId?.endsWith('traveler'));
     return seated.sort((a, b) => a.position.x - b.position.x).map((o) => o.userData.modelId);
@@ -46,6 +47,7 @@ async function checkWalking(page, mobile) {
   });
   await switchView();
   await page.waitForFunction(() => journey.state.cockpit && journey.camera.position.distanceTo(journey.car.position) < 1.1);
+  assert.equal(await focusAhead(), 0);
   assert.ok(await page.evaluate(() => journey.car.getObjectByName('左麻花辫').parent.visible));
   await switchView();
   await page.waitForFunction(() => !journey.state.cockpit && journey.camera.position.distanceTo(journey.car.position) > 2);
@@ -67,6 +69,7 @@ async function checkWalking(page, mobile) {
   assert.deepEqual(await seats(), ['traveler']);
   await page.keyboard.press('e');
   await page.waitForFunction(() => journey.state.walker && !journey.state.walker.change);
+  assert.ok(await focusAhead() > 0, 'The walking lens keeps the path ahead in focus');
   assert.ok(await page.locator('#cruise').isHidden());
   await page.keyboard.press('p');
   assert.equal(await page.locator('#cruise').getAttribute('aria-pressed'), 'false');
@@ -149,6 +152,7 @@ async function checkWalking(page, mobile) {
   await airborne();
   assert.equal(await page.locator('#notice').innerText(), '已回到副驾');
   await page.waitForFunction(() => !journey.state.walker && !journey.scene.getObjectByName('麻花辫女孩').visible);
+  assert.equal(await focusAhead(), 0, 'Boarding restores the driving lens');
   assert.deepEqual(await seats(), ['traveler', 'braided-traveler']);
   // Both are on board. Swap directly, then return the former driver to the passenger seat.
   await swap();
