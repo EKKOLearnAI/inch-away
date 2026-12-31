@@ -1,3 +1,5 @@
+import { daylightHours, morning, solarTime } from './solar.ts';
+
 const cloud = 'M6 17a4.5 4.5 0 0 1-.1-9 6.4 6.4 0 0 1 12.2 1 4 4 0 1 1 .9 8H6';
 const symbols = {
   clear:
@@ -34,14 +36,22 @@ const css = `
 #weather-panel label{display:grid;grid-template-columns:58px auto 51px;align-items:center;gap:7px;font-size:13px;min-height:32px}
 #weather-panel input{margin:0;min-width:0;width:100%;height:25px;accent-color:#ffda81;cursor:pointer;touch-action:none}
 #weather-panel output{color:#ffde96;font-size:12px;text-align:right;font-variant-numeric:tabular-nums}
-#weather-panel hr{border:0;border-top:1px solid #ffffff26;margin:9px 0}
+#weather-sun{margin:8px 0 5px;padding:9px 10px 6px;border-radius:13px;background:#0c162650}
+#weather-sun header{font-size:13px;gap:8px;margin-bottom:2px}
+#weather-sun strong{font-size:19px;font-weight:500;letter-spacing:.04em;font-variant-numeric:tabular-nums}
+#weather-sun span{margin-right:auto;color:#ffda81}
+#weather-panel #weather-play{height:29px;background:#ffffff14;color:#f8ead3;border-radius:9px}
+#weather-sun [name=hour]{appearance:none;height:26px;background:var(--day) center / 100% 6px no-repeat}
+#weather-sun [name=hour]::-webkit-slider-thumb{appearance:none;width:15px;height:15px;background:#fffcf2;border:2px solid #ffda81;border-radius:50%;box-shadow:0 1px 4px #151727aa}
+#weather-sun summary{font-size:12px;color:#cfdee3;padding:6px 0;cursor:pointer;touch-action:pan-y}
+#weather-sun small{float:right;font-size:12px;color:#ffde96;font-variant-numeric:tabular-nums}
 #weather-panel footer{margin-top:10px}
 #weather-flash{background:#d2e2ff20;color:#e8f3ff}
 #weather-flash svg{width:16px}
 #weather-reset{color:#e4e6dc}
 @media(hover:hover){#weather-panel button:hover{background-color:#ffffff25}#weather-panel button[aria-pressed=true]:hover{background-color:#ffe09a}}
 @media(max-width:560px){#weather-toggle span{display:none}#weather-toggle{gap:5px;padding:0 11px}#hud #choose-segment{max-width:calc(100vw - 2 * var(--edge) - 105px)}}
-@media(max-height:545px){#weather-panel{max-height:calc(100dvh - 80px - env(safe-area-inset-top));padding-top:8px}#weather-options{margin:4px 0}#weather-options button{height:47px;gap:2px}#weather-options svg{width:18px;height:18px}}
+@media(max-height:790px){#weather-panel{max-height:calc(100dvh - 72px - var(--gap) - env(safe-area-inset-top) - env(safe-area-inset-bottom));padding-top:8px}#weather-panel label{min-height:28px}#weather-options{margin:4px 0}#weather-options button{height:47px;gap:2px}#weather-options svg{width:18px;height:18px}}
 `;
 
 export function weatherPanel(api, presets: Record<string, { name: string }>, ranges: Record<string, [string, number, number, string]>) {
@@ -50,16 +60,49 @@ export function weatherPanel(api, presets: Record<string, { name: string }>, ran
   root.innerHTML = `<style>${css}</style><button class="glass" id="weather-toggle" aria-expanded="false" title="天空与天气 (T)"></button>`;
   const trigger = root.querySelector('button');
   let panel;
-  const refresh = () => {
+  let speed = morning.timeScale;
+  let lastReadout = '';
+  const refresh = (clockOnly = false) => {
+    if (clockOnly && (!panel || panel.hidden)) return;
     const state = api.settings;
-    trigger.innerHTML = icon(state.preset) + '天气<span>' + state.name + '</span>' + icon('more');
+    if (!clockOnly) trigger.innerHTML = icon(state.preset) + '天气<span>' + state.name + '</span>' + icon('more');
     if (!panel) return;
-    for (const item of panel.querySelectorAll('[data-weather]'))
-      item.setAttribute('aria-pressed', String(item.dataset.weather === state.preset));
+    const time = solarTime(state.hour);
+    const readout = time + '/' + Math.round(state.elevation) + '/' + Math.round(state.azimuth);
+    if (clockOnly && readout === lastReadout) return;
+    lastReadout = readout;
+    if (state.timeScale) speed = state.timeScale;
+    const label = state.elevation < -12 ? '夜晚' : state.elevation < 0 ? (state.hour < 12 ? '黎明' : '暮色') :
+      state.elevation < 10 ? (state.hour < 12 ? '清晨' : '黄昏') : '白天';
+    panel.querySelector('#weather-sun strong').textContent = time;
+    panel.querySelector('#weather-sun span').textContent = state.manualSun ? '手动定位' : label;
+    panel.querySelector('#weather-play').textContent = state.manualSun ? '跟随时间' : state.timeScale ? '暂停' : '继续';
+    if (!clockOnly) {
+      for (const item of panel.querySelectorAll('[data-weather]'))
+        item.setAttribute('aria-pressed', String(item.dataset.weather === state.preset));
+      const hours = daylightHours(state);
+      const dawn = 50 - hours * 100 / 48, dusk = 100 - dawn;
+      const day = hours === 0 ? '极夜' : hours === 24 ? '极昼' :
+        '日出 ' + solarTime(12 - hours / 2) + ' · 日落 ' + solarTime(12 + hours / 2);
+      panel.querySelector('#weather-sun small').textContent = day;
+      const track = hours === 0 ? '#465495,#465495' : hours === 24 ? '#ffe7a0,#ffe7a0' :
+        `#465495 ${dawn - 8}%,#ffa76a ${dawn}%,#ffe7a0 ${Math.min(50, dawn + 9)}%,` +
+        `#ffe7a0 ${Math.max(50, dusk - 9)}%,#ffad6d ${dusk}%,#465495 ${dusk + 8}%`;
+      panel.style.setProperty('--day', 'linear-gradient(90deg,' + track + ')');
+    }
     for (const input of panel.querySelectorAll('input')) {
       const key = input.name;
-      input.value = state[key];
-      input.nextElementSibling.value = state[key] + ranges[key][3];
+      if (key === 'hour') {
+        input.value = Math.floor(state.hour * 60);
+        input.setAttribute('aria-valuetext', time);
+        continue;
+      }
+      if (clockOnly && key !== 'elevation' && key !== 'azimuth') continue;
+      input.value = Math.round(state[key]);
+      const display = key === 'dayOfYear' ? new Date(Date.UTC(2025, 0, state.dayOfYear)).toISOString().slice(5, 10)
+        : input.value + ranges[key][3];
+      input.nextElementSibling.value = display;
+      input.setAttribute('aria-valuetext', display);
       if (key === 'intensity') input.parentElement.hidden = !['rain', 'snow', 'storm'].includes(state.preset);
     }
   };
@@ -67,25 +110,38 @@ export function weatherPanel(api, presets: Record<string, { name: string }>, ran
     panel = document.createElement('section');
     panel.id = 'weather-panel';
     panel.setAttribute('aria-label', '天空与光照');
+    const slider = (key: string) => {
+      const [label, min, max] = ranges[key];
+      return `<label>${label}<input aria-label="${label}" type="range" name="${key}" min="${min}" max="${max}"><output></output></label>`;
+    };
     panel.innerHTML = `
       <header><h2>天空与光照</h2><button id="weather-close" aria-label="关闭天气面板">${icon('close')}</button></header>
       <div id="weather-options">${Object.entries(presets)
         .map(([key, p]) => `<button data-weather="${key}">${icon(key)}${p.name}</button>`)
         .join('')}</div>
-      ${Object.entries(ranges)
-        .map(
-          ([key, [label, min, max]]) =>
-            `${key === 'elevation' ? '<hr>' : ''}<label>${label}<input aria-label="${label}" type="range" name="${key}" min="${min}" max="${max}"><output></output></label>`,
-        )
-        .join('')}
+      ${['cover', 'intensity', 'wind', 'haze'].map(slider).join('')}
+      <div id="weather-sun">
+        <header><strong></strong><span></span><button id="weather-play"></button></header>
+        <input name="hour" aria-label="太阳时" type="range" min="0" max="1439">
+        ${slider('timeScale')}
+        <details><summary>纬度与日期<small></small></summary>${slider('latitude')}${slider('dayOfYear')}</details>
+      </div>
+      ${['elevation', 'azimuth', 'brightness'].map(slider).join('')}
       <footer><button id="weather-flash">${icon('flash')}手动闪电</button><button id="weather-reset">恢复默认</button></footer>`;
     root.append(panel);
     panel.querySelector('#weather-close').onclick = () => toggle(false);
     panel.querySelector('#weather-flash').onclick = api.strike;
     panel.querySelector('#weather-reset').onclick = api.reset;
+    panel.querySelector('#weather-play').onclick = () => {
+      const { preset, timeScale, manualSun } = api.settings;
+      api.set(preset, { timeScale: manualSun || !timeScale ? speed : 0 });
+    };
     for (const item of panel.querySelectorAll('[data-weather]'))
       item.onclick = () => api.set(item.dataset.weather, { reset: true });
-    panel.oninput = (e) => api.set(api.settings.preset, { [e.target.name]: Number(e.target.value) });
+    panel.oninput = (e) => {
+      const { name, valueAsNumber } = e.target;
+      api.set(api.settings.preset, { [name]: name === 'hour' ? valueAsNumber / 60 : valueAsNumber });
+    };
     trigger.setAttribute('aria-controls', panel.id);
     refresh();
   }
@@ -93,6 +149,7 @@ export function weatherPanel(api, presets: Record<string, { name: string }>, ran
     if (!panel) mount();
     trigger.setAttribute('aria-expanded', String(open));
     panel.hidden = !open;
+    if (open) refresh();
     if (!open && panel.contains(document.activeElement)) trigger.focus({ preventScroll: true });
   }
   root.addEventListener('keydown', (e) => {

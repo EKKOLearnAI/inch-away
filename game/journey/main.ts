@@ -133,7 +133,7 @@ async function init() {
   softenShadowBoundary(scene);
   const weather = createWeather(scene, renderer, camera, capture, handheld);
   const quality = drivingQuality();
-  const render = cinema(renderer, camera, scene, weather.drops, gateway.pulse);
+  const render = cinema(renderer, camera, scene, weather.drops, car, gateway.pulse);
   // Compile against the same linear offscreen output as the driving pass,
   // before distant meshes leave the render tree. No full-size preview draw.
   const target = new WebGLRenderTarget(1, 1);
@@ -218,7 +218,7 @@ async function init() {
     }
   }
   let previousDriver: TravelerChoice = 'original';
-  function compose(view: { ride: Ride; walker?: Walker; driver: TravelerChoice; cockpit?: boolean; spin: number; lift: number; zoom: number }, dt = 0) {
+  function compose(view: { ride: Ride; walker?: Walker; driver: TravelerChoice; cockpit?: boolean; spin: number; lift: number; zoom: number }, dt = 0, elapsed = dt) {
     const { ride, walker } = view;
     const { x, yaw, steer, distance, brake } = ride;
     const subject = walker ?? ride;
@@ -243,7 +243,7 @@ async function init() {
     const beach = segment.id === '05';
     floor.visible = !beach;
     if (coast) coast.root.visible = beach;
-    const activeSky = weather.update(dt, open, segment.weather);
+    const activeSky = weather.update(dt, open, segment.weather, elapsed);
     const transferred = Boolean(ride.transfer);
     showWoods(z, transferred);
     showClimb(z, transferred);
@@ -258,7 +258,7 @@ async function init() {
     camera.far = beach ? 620 : 67 + (1720 - 67) * smooth(158, 224, s) * (1 - enclosed) + 23 * enclosed;
     const grounded = walker?.change ? null : walker;
     const bending = brushPlants(car, dt, grounded);
-    car.motion(distance, steer, brake);
+    car.motion(distance, steer, brake, weather.headlights);
     shadow(x, ride.z, yaw, car.wheelOffset);
     const windmill = Math.abs(s - 82.4) < 14;
     if (s < 155) woods.userData.sails.rotation.z -= dt * 0.42;
@@ -308,7 +308,7 @@ async function init() {
     return sceneFps(
       activeSky || open > 0.08 || drying,
       handoff.active || streaming || portalActive || bending || weather.precipitating || wet || flowing || windmill || s > 1150,
-    );
+    ) || weather.clockFps;
   }
 
   const state = controls(el, compose, capture, obstacles, route);

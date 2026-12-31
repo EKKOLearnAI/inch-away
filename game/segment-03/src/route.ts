@@ -8,8 +8,7 @@ export const passWeather = {
   intensity: 65,
   wind: 3,
   haze: 18,
-  elevation: 7,
-  azimuth: 122,
+  hour: 6 + 34 / 60,
   brightness: 100,
 };
 export const stationTurn = 868;

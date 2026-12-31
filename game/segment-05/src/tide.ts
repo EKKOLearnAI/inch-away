@@ -209,7 +209,7 @@ const waveFragment =
    float shoals=smoothstep(.51,.69,shoal)*smoothstep(1.41,3.5,d);
    water+=vec3(.003,.142,.101)*shoals;
    water*=.88+.17*drift.a+.17*chop.a+.071*crest;
-   float light=1.-.69*atmosphere.x-.55*atmosphere.z;
+   float light=max(.1,1.-.69*atmosphere.x-.55*atmosphere.z);
    water*=max(.14,light);
    float reflection=.018+f*.50;
    water=mix(water,sky*vec3(.67,.83,.93),reflection);
@@ -217,6 +217,7 @@ const waveFragment =
    float shine=smoothstep(.73,.986,curl.x+.5*(chop.g-.5)+.36*(small.b-.5)+.41*(froth-.5));
    float glint=pow(dotSun,211.)*3.+pow(dotSun,901.)*7.;
    glint+=pow(shine,5.)*smoothstep(.61,.86,curl.y)*smoothstep(.13,.29,d)*(1.-smoothstep(12.,45.,range))*4.1;
+   glint*=directSun;
    water+=vec3(1.,.94,.86)*glint*light;
    // The wash is a narrow broken contour, not whitecaps over open water.
    vec4 lace=texture2D(grain,q*vec2(.26,.178)-.023*time+.083*small.ba);

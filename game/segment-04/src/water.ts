@@ -17,6 +17,7 @@ function stream(parent, environment, clock) {
       localScene: environment,
       weather: skyUniforms.atmosphere,
       solar: skyUniforms.solarDir,
+      directSun: skyUniforms.directSun,
     },
     vertexShader: `
       varying vec3 wp;
@@ -31,6 +32,7 @@ function stream(parent, environment, clock) {
       uniform samplerCube localScene;
       uniform vec4 weather;
       uniform vec3 solar;
+      uniform float directSun;
       varying vec3 wp;
       varying vec2 bed;
       ${weatherNoise}
@@ -46,7 +48,7 @@ function stream(parent, environment, clock) {
         vec3 gravel=mix(vec3(.068,.104,.045),vec3(.022,.126,.109),bank)*(.49+.61*patchNoise(wp.xz*9.));
         float grazing=1.-abs(ray.y);
         vec3 surface=mix(gravel,sheen,.13+.44*grazing*grazing);
-        surface+=vec3(1.6,1.4,.91)*pow(max(0.,dot(ray,solar)),220.)*(1.-weather.x);
+        surface+=vec3(1.6,1.4,.91)*pow(max(0.,dot(ray,solar)),220.)*(1.-weather.x)*directSun;
         float rim=smoothstep(.9,1.,grain+.09*wave);
         surface+=vec3(.14,.18,.16)*rim;
         gl_FragColor=vec4(surface*(1.-.39*weather.x),1.);

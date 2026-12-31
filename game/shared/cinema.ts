@@ -25,6 +25,8 @@ const lightPass = (aoSamples: number, shaftSamples: number) =>
  uniform sampler2D sunShadow;
  uniform vec3 sun;
  uniform mat3 worldFromEye;
+ uniform mat4 carFromEye;
+ uniform float headlights;
  ${skyShader}
  ${postLight}
  vec3 pos(vec2 p){return zAt(p)*vec3((p*2.-1.)*frustum,-1.);}
@@ -122,7 +124,7 @@ const lightPass = (aoSamples: number, shaftSamples: number) =>
     float inside=1.-smoothstep(.34,.49,max(extent.x,extent.y));
     float sunDepth=unpackRGBAToDepth(texture2D(sunShadow,lightCoord.xy));
     float glade=inside*smoothstep(-.0006,.00016,sunDepth-lightCoord.z+.00019);
-    glade*=max(0.,dot(worldFromEye*N,solarDir))*(1.-gray);
+    glade*=max(0.,dot(worldFromEye*N,solarDir))*(1.-gray)*directSun;
     vec3 contrast=vec3(.89,.931,.898)*(1.+.29*smoothstep(.11,.54,c.g));
     c*=mix(vec3(1.),contrast+vec3(.94,.887,.67)*glade,grove);
     vec3 filtered=mix(vec3(.065,.128,.109),vec3(.22,.29,.19),.12+g*.68);
@@ -133,7 +135,7 @@ const lightPass = (aoSamples: number, shaftSamples: number) =>
   mist=mix(mist,vec3(.51,.19,.12)+g*vec3(.6,.22,.04),dusk);
   mist=mix(mist,haze,gray);
   c*=mix(vec3(1.),vec3(.83,.925,1.)*(1.-.45*storm),gray);
-  c*=mix(vec3(1.),vec3(1.,.75,.62),dusk*.62);
+  c*=mix(vec3(1.),vec3(1.,.75,.62),dusk*.62*(1.-night));
   float woodland=(1.-altitude)*gray;
   float shower=woodland*min(1.,storm*2.);
   float relief=woodland*(1.-smoothstep(.5,.86,atmosphere.y));
@@ -142,6 +144,21 @@ const lightPass = (aoSamples: number, shaftSamples: number) =>
   c+=shower*vec3(.0013,.004,.008)*(1.-keepWarm);
   haze=mix(haze,vec3(.083,.15,.206),shower*.88);
   mist=mix(mist,haze,woodland);
+  mist=mix(mist,vec3(.018,.035,.081)*(1.-.45*storm),1.-pow(1.-night,2.8));
+  // Cool the residual daylight from the static environment map. The lamps
+  // are projected in car space so turning, banking and walking all agree.
+  if(headlights>0.){
+    vec3 surface=c;
+    c*=mix(vec3(1.),vec3(.19,.32,.59),night);
+    vec3 p=(carFromEye*vec4(v,1.)).xyz;
+    float ahead=-p.z-1.85;
+    if(ahead>0. && ahead<28.){
+      vec2 cone=vec2(abs(p.x)-.64-.045*ahead,p.y-.64+.102*ahead);
+      vec2 radius=vec2(.24,.17)+vec2(.29,.128)*ahead;
+      float beam=pool(cone,radius)*smoothstep(0.,.9,ahead)*(1.-smoothstep(6.,28.,ahead));
+      c+=headlights*beam*vec3(1.,.72,.39)*(.075+min(surface*3.6,vec3(.65)));
+    }
+  }
   c=mix(c,mist,density*(1.-.23*relief));
   if((gray+dusk+packDepth.w)>0. && abs(eyePosition.z-postZ)<55. && -v.z<55.){
     c=doorstep(c,worldFromEye*v+eyePosition,worldFromEye*N,
@@ -149,7 +166,7 @@ const lightPass = (aoSamples: number, shaftSamples: number) =>
   }
   c+=atmosphere.w*(c+.043)*vec3(.73,.88,1.);
   // Volumetric forest god-rays fade gently into clean alpine sunlight on the open ridge.
-  float sunlit=altitude < .999 ? beam(v,jitter) : 0.;
+  float sunlit=altitude < .999 && directSun>0. ? beam(v,jitter)*directSun : 0.;
   float beamStrength=(1.-altitude)*(1.-gray);
   c+=vec3(1.,.68,.30)*(.006+g*.226)*sunlit*min(1.65,-v.z/11.)*beamStrength;
   c+=vec3(1.,.876,.55)*(.029+g*.095)*sunlit*min(1.8,-v.z/10.)*grove*(1.-gray);
@@ -262,6 +279,7 @@ export function cinema(
   camera: T.PerspectiveCamera,
   scene: T.Scene,
   drops: ReturnType<typeof import('./precipitation.ts').precipitation>,
+  car: T.Group,
   passage = new T.Vector4(),
 ) {
   renderer.toneMapping = T.ACESFilmicToneMapping;
@@ -293,6 +311,7 @@ export function cinema(
     eyePosition: { value: camera.position },
     postZ: { value: office.matrixWorld.elements[14] },
     postFromWorld: { value: office.matrixWorld.clone().invert() },
+    carFromEye: { value: new T.Matrix4() },
   };
   for (const key of [
     'depth',
@@ -370,6 +389,7 @@ export function cinema(
     u.proximity.value = camera.userData.proximity;
     u.insideCar.value = !!camera.userData.inside;
     u.worldFromEye.value.setFromMatrix4(camera.matrixWorld);
+    if (skyUniforms.headlights.value) u.carFromEye.value.copy(car.matrixWorld).invert().multiply(camera.matrixWorld);
     u.sunShadow.value = sun.shadow.map.texture;
     u.viewToLight.value.multiplyMatrices(sun.shadow.matrix, camera.matrixWorld);
     u.frustum.value.set(1 / camera.projectionMatrix.elements[0], 1 / camera.projectionMatrix.elements[5]);

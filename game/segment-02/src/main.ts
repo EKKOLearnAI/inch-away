@@ -64,7 +64,7 @@ async function init() {
   softenShadowBoundary(scene);
   const weather = createWeather(scene, renderer, camera, capture, handheld);
   const quality = drivingQuality();
-  const render = cinema(renderer, camera, scene, weather.drops);
+  const render = cinema(renderer, camera, scene, weather.drops, car);
 
   let parked = -1,
     previousSteer = 0;
@@ -88,7 +88,7 @@ async function init() {
         { z: -856, dx: 0, yaw: 0, spin: -0.14, lift: 0.35, zoom: 1.04 }, // 5: Arrival at the summit weather station
       ];
 
-  function compose(view, dt = 0) {
+  function compose(view, dt = 0, elapsed = dt) {
     const { shot, ride } = view;
     const preset = scenicShots[shot ?? 0] ?? scenicShots[0];
     const zPos = ride?.z ?? view.z ?? preset.z;
@@ -101,13 +101,13 @@ async function init() {
     updateMeadow(dt, zPos);
     // Standalone 02 can also start the third drive from the station turnout.
     const onPass = (__THIRD__ || ride?.limit === passExit) && zPos <= passStart.z + 1;
-    const activeSky = weather.update(dt, open, onPass ? passWeather : undefined);
+    const activeSky = weather.update(dt, open, onPass ? passWeather : undefined, elapsed);
+    car.motion(ride?.distance, ride?.steer, ride?.brake, weather.headlights);
     if (ride || shot !== parked || view.custom) {
       const z = zPos;
       const x = ride?.x ?? view.x ?? lane(z) + preset.dx;
       const yaw = ride?.yaw ?? view.yaw ?? preset.yaw;
       car.park(x, z, yaw, snow.support);
-      car.motion(ride?.distance, ride?.steer, ride?.brake);
       shadow(x, z, yaw, car.wheelOffset);
       const steer = ride?.steer ?? 0;
       const nearActive = dt > 0 && open > 0.2 && -zPos < 960;
@@ -129,7 +129,7 @@ async function init() {
     mirror.update();
     render(focus, open, capture || !ride ? 1 : quality(-ride.z, dt, ride.speed));
     // Keep the ambient alpine breeze/turbines alive once out of the sheltered forest, or while wakes settle.
-    return sceneFps(activeSky || open > 0.08, bending || weather.precipitating || wakes || -zPos > 1150);
+    return sceneFps(activeSky || open > 0.08, bending || weather.precipitating || wakes || -zPos > 1150) || weather.clockFps;
   }
 
   const state = controls(el, compose, capture, obstacles, __THIRD__ ? { third: true } : null);

@@ -171,7 +171,7 @@ export function controls(el, compose, capture, obstacles, route) {
     });
   }
 
-  function tick(dt) {
+  function tick(dt, elapsed) {
     const r = state.ride;
     const gas = held('gas', 'KeyW', 'ArrowUp'),
       reverse = held('reverse', 'KeyS', 'ArrowDown');
@@ -180,7 +180,7 @@ export function controls(el, compose, capture, obstacles, route) {
     if (state.walker) {
       const moving = walking.tick(dt, brake ? 0 : -turn, brake ? 0 : Number(gas) - Number(reverse),
         held('hurry', 'ShiftLeft', 'ShiftRight'));
-      const rate = compose(state, dt);
+      const rate = compose(state, dt, elapsed);
       sound(false, state.walker);
       return moving || pointers.size ? motionFps : rate;
     }
@@ -223,7 +223,7 @@ export function controls(el, compose, capture, obstacles, route) {
       r.speed ||
       r.yaw !== r.follow ||
       level !== r.elevation;
-    const rate = compose(state, dt);
+    const rate = compose(state, dt, elapsed);
     return running || pointers.size ? motionFps : rate;
   }
 

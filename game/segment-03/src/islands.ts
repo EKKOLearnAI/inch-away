@@ -14,6 +14,7 @@ function cliff(maps) {
       stone: { value: maps.mossy_rock_diff },
       soil: { value: maps.mud_forest_diff },
       sun: skyUniforms.solarDir,
+      directSun: skyUniforms.directSun,
       weather: skyUniforms.atmosphere,
     },
     vertexShader: `
@@ -27,6 +28,7 @@ function cliff(maps) {
       varying vec3 pos,N,rock;
       uniform sampler2D stone,soil;
       uniform vec3 sun;
+      uniform float directSun;
       uniform vec4 weather;
       ${weatherNoise}
       void main(){
@@ -53,7 +55,7 @@ function cliff(maps) {
         vec3 moss=mix(vec3(.023,.055,.023),vec3(.19,.269,.061),smoothstep(.094,.38,fleck+grain));
         float green=smoothstep(.49,.79,rock.y+.36*norm.y+fleck+.29*joint-.14*strata);
         vec3 albedo=mix(slate,moss,green)*mix(vec3(1.),vec3(.25,.42,.53),wet);
-        float light=max(0.,dot(norm,sun));
+        float light=max(0.,dot(norm,sun))*directSun;
         float sky=clamp(.51+.49*norm.y,.0,1.);
         float bounce=max(0.,dot(norm,normalize(vec3(-.73,.44,.65))));
         vec3 diffuse=vec3(.098,.142,.23)+vec3(.24,.34,.45)*sky;

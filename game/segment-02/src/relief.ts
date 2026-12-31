@@ -36,10 +36,11 @@ export function valleyShade() {
 export const reliefShader = `
   uniform sampler2D shadeMap;
   uniform vec3 solarDir;
+  uniform float directSun;
   uniform vec4 atmosphere;
   uniform float rain;
   float mountainLight(vec3 normal){
-    return mix(dot(normal,solarDir),.36+.22*normal.y,atmosphere.x*.8);
+    return mix(dot(normal,solarDir)*directSun,.36+.22*normal.y,atmosphere.x*.8);
   }
   vec3 relief(vec2 p,float y,vec3 n,float shore,sampler2D stone,sampler2D moss) {
     float face=1.-smoothstep(.48,.89,n.y);

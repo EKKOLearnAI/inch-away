@@ -37,6 +37,7 @@ export function sunlight(scene: T.Scene, renderer: T.WebGLRenderer, capture: boo
     twilight = new T.Color(0xd4ccff);
   const overcast = new T.Color(0xdce7fa),
     ground = new T.Color(0x9197a0);
+  const nightSky = new T.Color(0x94bafa), nightGround = new T.Color(0x535b88);
   const direction = new T.Vector3();
   const step = (2 * half) / resolution;
   const target = sun.target.position;
@@ -53,11 +54,16 @@ export function sunlight(scene: T.Scene, renderer: T.WebGLRenderer, capture: boo
     hemi.intensity = T.MathUtils.lerp(0.97, 1.18, open);
 
     sun.color.lerp(sunset, dusk).lerp(overcast, gray);
-    sun.intensity *= (1 - gray * 0.947) * (1 - 0.23 * dusk);
+    sun.intensity *= (1 - gray * 0.947) * (1 - 0.23 * dusk) * sky.directSun.value;
     hemi.color.lerp(twilight, dusk).lerp(overcast, gray);
     hemi.groundColor.lerp(ground, gray);
     hemi.intensity *= (1 + gray * 1.02 - 0.25 * dusk) * (1 - storm * 0.38);
-    const changed = !direction.equals(sky.solarDir.value);
+    hemi.color.lerp(nightSky, sky.night.value);
+    hemi.groundColor.lerp(nightGround, sky.night.value);
+    hemi.intensity = T.MathUtils.lerp(hemi.intensity, 0.56 - gray * 0.18, sky.night.value);
+    // A fraction of a shadow texel at road height. Let static scenes keep
+    // their shadow map between ticks without quantizing the visible sun.
+    const changed = direction.distanceToSquared(sky.solarDir.value) > 1e-8;
     // In dense shade, reuse a map for at most one 60 Hz frame. Keep its
     // projection fixed and redraw immediately on a turn, a cut or a sun change.
     shadowAge += reuseDt;
@@ -70,6 +76,7 @@ export function sunlight(scene: T.Scene, renderer: T.WebGLRenderer, capture: boo
       direction.copy(sky.solarDir.value);
       offset.copy(direction).multiplyScalar(49);
       right.crossVectors(sun.up, offset).normalize();
+      if (Math.abs(direction.y) > 0.99999999) right.set(1, 0, 0);
       up.crossVectors(offset, right).normalize();
     }
     previous.copy(position);
@@ -79,7 +86,7 @@ export function sunlight(scene: T.Scene, renderer: T.WebGLRenderer, capture: boo
       target.addScaledVector(axis, Math.round(d / step) * step - d);
     }
     sun.position.copy(target).add(offset);
-    renderer.shadowMap.needsUpdate = true;
+    if (sun.intensity > 0 || !sun.shadow.map) renderer.shadowMap.needsUpdate = true;
   };
 }
 

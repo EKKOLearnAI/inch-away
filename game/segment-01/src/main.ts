@@ -67,12 +67,13 @@ async function init() {
   softenShadowBoundary(scene);
   const weather = createWeather(scene, renderer, camera, capture, handheld);
   const quality = drivingQuality();
-  const render = cinema(renderer, camera, scene, weather.drops);
+  const render = cinema(renderer, camera, scene, weather.drops, car);
   let parked = -1,
     previousSteer = 0;
-  function compose(view, dt = 0) {
+  function compose(view, dt = 0, elapsed = dt) {
     const { shot, ride } = view;
-    const activeSky = weather.update(dt, 0);
+    const activeSky = weather.update(dt, 0, undefined, elapsed);
+    car.motion(ride?.distance, ride?.steer, ride?.brake, weather.headlights);
     if (ride || shot !== parked) {
       const road = shot === 1,
         facing = shot === 2;
@@ -80,7 +81,6 @@ async function init() {
       const x = ride?.x ?? lane(z) - (road ? 0.44 : facing ? 0.024 : 0.285);
       const yaw = ride?.yaw ?? (road ? -0.12 : facing ? Math.PI + 0.553 : 0.543);
       car.park(x, z, yaw, height);
-      car.motion(ride?.distance, ride?.steer, ride?.brake);
       shadow(x, z, yaw, car.wheelOffset);
       const steer = ride?.steer ?? 0;
       followSun(car.position, previousSteer !== steer || (dt > 0 && Math.abs(z + 82.4) < 14));
@@ -98,7 +98,7 @@ async function init() {
     car.reflect(renderer, dt);
     mirror.update();
     render(focus, 0, capture || !ride ? 1 : quality(-ride.z, dt, ride.speed));
-    return sceneFps(activeSky, bending || weather.precipitating || wakes || flowing);
+    return sceneFps(activeSky, bending || weather.precipitating || wakes || flowing) || weather.clockFps;
   }
   const state = controls(el, compose, capture, obstacles);
   // Static compositions are only used by the offline image exporter.

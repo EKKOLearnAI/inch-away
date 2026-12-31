@@ -175,6 +175,39 @@ try {
   console.log('高太阳、晚霞和手动低太阳的射线对比度及日轮亮度', sun);
   assert.ok(sun.every((s) => s.disk > 225));
   assert.ok(sun[0].peak > 20 && sun.slice(1).every((s) => s.peak < 8));
+  const cycle = await page.evaluate(() => {
+    const { scene, road, renderer } = journey;
+    const sun = scene.children.find(o => o.isDirectionalLight);
+    const sample = document.createElement('canvas');
+    sample.width = 80;
+    sample.height = 45;
+    const ctx = sample.getContext('2d', { willReadFrequently: true });
+    function read(hour) {
+      weather.set('clear', { hour, brightness: 100 });
+      drawFrame(0);
+      ctx.drawImage(renderer.domElement, 0, 0, 80, 45);
+      const data = ctx.getImageData(0, 0, 80, 45).data;
+      const mean = data.filter((_, i) => i % 4 === 1).reduce((a, b) => a + b, 0) / 3600;
+      return { ...weather.settings, intensity: sun.intensity, mean };
+    }
+    const noon = read(12), dusk = read(18.45), midnight = read(0);
+    weather.set('clear', { hour: 23.9, timeScale: 24 });
+    drawFrame(30);
+    const wrapped = weather.settings;
+    weather.reset();
+    weather.set(weather.settings.preset, { hour: 22.5, timeScale: 0 });
+    const stops = [952, 1444, 2140, 282].map(s => {
+      setPose(road.lane(-s), -s);
+      return weather.settings;
+    });
+    return { noon, dusk, midnight, wrapped, stops };
+  });
+  assert.ok(cycle.noon.intensity > 4 && cycle.midnight.intensity === 0 && cycle.dusk.intensity === 0);
+  assert.ok(cycle.noon.mean > cycle.dusk.mean && cycle.dusk.mean > cycle.midnight.mean && cycle.midnight.mean > 5);
+  assert.ok(cycle.midnight.elevation < 0 && Math.abs(cycle.wrapped.hour - 0.1) < 1e-6);
+  assert.deepEqual(cycle.stops.map(s => s.preset), ['snow', 'fair', 'fair', 'fair']);
+  assert.ok(cycle.stops.every(s => s.hour === 22.5 && s.elevation < 0));
+  console.log('日照、暮光、夜景和跨段太阳时通过', cycle.noon.mean, cycle.dusk.mean, cycle.midnight.mean);
   // Compare the shoulders in fair weather, excluding the car, sky and peaks.
   // Sample rendered pixels so a green overlay in either the ground shader
   // or the grass instances is visible even when their base colours match.
@@ -184,7 +217,7 @@ try {
     sample.width = 160;
     sample.height = 96;
     const ctx = sample.getContext('2d', { willReadFrequently: true });
-    weather.set('fair');
+    weather.set('fair', { hour: 9, timeScale: 0 });
     return [791, 805, 834, 856, 876].map((s) => {
       setPose(road.lane(-s), -s);
       ctx.drawImage(renderer.domElement, 0, 0, sample.width, sample.height);
@@ -269,10 +302,39 @@ try {
     const activate = (selector) => (mobile ? ui.locator(selector).tap() : ui.locator(selector).click());
     if (mobile) await activate('#weather-toggle');
     else await ui.keyboard.press('t');
-    const passSettings = ['37%', '65%', '3 m/s', '18%', '7°', '122°', '100%'];
-    const readings = () => ui.locator('#weather-panel output').allTextContents();
+    const passSettings = ['37%', '65%', '3 m/s', '18%', '100%'];
+    const readings = () => ui.locator('#weather-panel > label:not(:has([name=azimuth],[name=elevation])) output').allTextContents();
     assert.equal(await ui.locator('[data-weather=snow]').getAttribute('aria-pressed'), 'true');
     assert.deepEqual(await readings(), passSettings);
+    const play = ui.locator('#weather-play');
+    assert.equal(await ui.evaluate(() => weather.settings.timeScale), 24);
+    await activate('#weather-play');
+    assert.equal(await ui.evaluate(() => weather.settings.timeScale), 0);
+    assert.equal(await ui.locator('#weather-sun small').textContent(), '日出 06:00 · 日落 18:00');
+    await activate('#weather-sun summary');
+    await ui.locator('[name=latitude]').press('End');
+    await ui.locator('[name=dayOfYear]').press('Home');
+    assert.equal(await ui.locator('#weather-sun small').textContent(), '极夜');
+    await ui.locator('[name=latitude]').press('Home');
+    assert.equal(await ui.locator('#weather-sun small').textContent(), '极昼');
+    await activate('#weather-sun summary');
+    await activate('#weather-reset');
+    await activate('#weather-play');
+    await ui.locator('[name=hour]').press('Home');
+    assert.equal(await ui.locator('#weather-sun strong').textContent(), '00:00');
+    assert.ok(await ui.evaluate(() => weather.settings.elevation < 0));
+    await ui.locator('[name=elevation]').press('Home');
+    assert.equal(await ui.evaluate(() => weather.settings.elevation), -90);
+    assert.equal(await play.textContent(), '跟随时间');
+    await ui.locator('[name=elevation]').press('End');
+    assert.ok(await ui.evaluate(() => {
+      drawFrame(1);
+      const sun = journey.scene.children.find(o => o.isDirectionalLight);
+      return weather.settings.elevation === 90 && sun.shadow.matrix.elements.every(Number.isFinite);
+    }));
+    await activate('#weather-play');
+    await ui.waitForFunction(() => weather.settings.hour > 0 && weather.settings.timeScale === 24 && !weather.settings.manualSun);
+    await activate('#weather-reset');
     if (!mobile) {
       const [before, forest, back] = await ui.evaluate(() => {
         const jump = (s) => setPose(journey.road.lane(-s), -s);
@@ -314,7 +376,7 @@ try {
     await activate('#weather-reset');
     assert.equal(await ui.evaluate(() => weather.settings.preset), 'fair');
     await activate('[data-weather=snow]');
-    assert.deepEqual(await readings(), ['82%', '65%', '3 m/s', '48%', '36°', '-5°', '100%']);
+    assert.deepEqual(await readings(), ['82%', '65%', '3 m/s', '48%', '100%']);
     await activate('#weather-reset');
     await activate('#choose-segment');
     await activate('[data-segment="03"]');

@@ -8,6 +8,9 @@ export const skyUniforms = {
   fogExtinction: { value: 0 },
   cloudMap: { value: null },
   solarDir: { value: new T.Vector3(-0.94, 8.08, -11).normalize() },
+  directSun: { value: 1 },
+  night: { value: 0 },
+  headlights: { value: 0 },
   atmosphere: { value: new T.Vector4() },
   storm: { value: 0 },
   cloudShift: { value: 0 },
@@ -22,6 +25,7 @@ export const skyUniforms = {
 export const skyShader = `
 uniform sampler2D cloudMap;
 uniform vec3 solarDir;
+uniform float directSun,night;
 uniform vec2 strike;
 uniform sampler2D discharge;
 uniform vec4 atmosphere;
@@ -36,6 +40,7 @@ vec3 throughFog(vec3 sceneColor,vec3 ray,float distanceInAir){
   float transmission=exp(-path*fogExtinction);
   vec3 air=mix(vec3(.404,.475,.554),vec3(.134,.164,.201),storm);
   air=mix(air,vec3(.57,.384,.268),atmosphere.z*.74);
+  air=mix(air,vec3(.028,.049,.099)*(1.-.43*storm),night);
   air+=atmosphere.w*vec3(.36,.46,.62);
   air*=1.+.105*clamp(ray.y,-.6,1.);
   return mix(air,sceneColor,transmission);
@@ -51,7 +56,7 @@ vec3 skyCloud(vec3 ray){
 // the sun in world space, including on the water and reflected glass.
 float sunburst(vec3 ray,float alpha){
   float r=length(ray-solarDir);
-  if(r>.37 || alpha>.997 || atmosphere.x>=1.)return 0.;
+  if(r>.37 || alpha>.997 || atmosphere.x>=1. || solarDir.y<-.016 || ray.y<0.)return 0.;
   float clear=1.-skyCloud(solarDir).r;
   float disk=1.-smoothstep(.014,.0155,r);
   float glow=disk*7.+clear*.53*exp(-r*36.);
@@ -60,13 +65,23 @@ float sunburst(vec3 ray,float alpha){
   // Fade the spokes from 26° to 15° and keep the disk and soft halo.
   float daylight=1.-smoothstep(0.,.5,atmosphere.z);
   if(daylight<=0.)return transmission*glow;
-  vec3 side=normalize(vec3(-solarDir.z,0.,solarDir.x));
+  vec3 side=abs(solarDir.y)>.999999 ? vec3(1.,0.,0.) : normalize(vec3(-solarDir.z,0.,solarDir.x));
   float a=atan(dot(ray,cross(side,solarDir)),dot(ray,side)+1e-7);
   float major=exp(-r*(11.+abs(sin(a*4.+.37))*119.));
   float minor=exp(-r*(19.+abs(cos(a*4.+.37))*183.));
   float fine=pow(abs(sin(a*13.+sin(a*7.))),18.)*exp(-r*27.);
   float glint=(major*2.12+minor*1.28+fine*.49)*(1.-smoothstep(.24,.37,r));
   return transmission*(glow+clear*daylight*glint);
+}
+// Sample the unit sphere directly so the stars stay fixed across the sky
+// seam, the zenith and reflections. Only clear gaps transmit starlight.
+float starlight(vec3 ray){
+  vec3 p=ray*104.;
+  vec3 seed=fract(floor(p)*vec3(.1031,.1030,.0973));
+  seed+=dot(seed,seed.yzx+33.33);
+  vec3 star=fract((seed.xxy+seed.yzz)*seed.zyx);
+  vec3 d=fract(p)-(.23+.54*star);
+  return smoothstep(.79,.99,star.z)*exp(-dot(d,d)*83.);
 }
 vec3 skyRadiance(vec3 ray){
   float sunward=clamp(dot(ray,solarDir),0.,1.);
@@ -93,6 +108,21 @@ vec3 skyRadiance(vec3 ray){
   vec3 haze=mix(vec3(.516,.625,.764),vec3(.177,.221,.294),storm);
   air=mix(air,haze,gray);
   air=mix(air,mix(cumulus,ceiling,gray),alpha*visibility);
+  if(night>0.){
+    float clear=(1.-gray)*(1.-alpha*visibility);
+    vec3 dark=mix(vec3(.026,.052,.115),vec3(.002,.006,.026),1.-exp(-h*5.));
+    vec3 layer=mix(vec3(.009,.016,.037),vec3(.062,.092,.15),light);
+    dark=mix(dark,layer,alpha*visibility);
+    dark=mix(dark,vec3(.021,.034,.064)*(1.-.53*storm),gray);
+    // As the disk dips, the upper sky cools first. Leave a narrow amber
+    // strip over the horizon on the solar side through civil twilight.
+    float afterglow=exp(-h*7.)*(.14+.86*halo)*(1.-gray);
+    float fade=1.-pow(1.-night,2.8+1.5*h);
+    air=mix(air,dark,fade);
+    air+=vec3(.95,.275,.084)*afterglow*(4.*night*(1.-night));
+    if(night>.35 && clear>.02 && h>.02)
+      air+=vec3(.76,.86,1.)*starlight(ray)*clear*smoothstep(.02,.26,h)*smoothstep(.35,1.,night);
+  }
   air+=sunlight*sunburst(ray,alpha);
   if(atmosphere.w>.001){
     float face=dot(ray.xz,strike.xy);
