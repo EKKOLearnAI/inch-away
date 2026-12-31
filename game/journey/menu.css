@@ -1,3 +1,62 @@
+#travel-actions, #walk-stick {
+  position: absolute;
+  color: #fff8e8;
+  bottom: calc(max(5vh, env(safe-area-inset-bottom)) + clamp(54px,7vw,68px) + 12px);
+}
+#travel-actions {
+  right: max(var(--edge), env(safe-area-inset-right));
+  display: flex;
+  gap: 9px;
+}
+#travel-actions button {
+  position: relative;
+  background: rgba(24,33,40,.76);
+  height: 44px;
+  gap: 7px;
+  padding: 0 14px;
+  white-space: nowrap;
+}
+#travel-actions svg { color: #ffda75; }
+#travel-mode svg > * { display: none; }
+#travel-mode[data-mode="drive"] .drive,
+#travel-mode[data-mode="on-foot"] .on-foot,
+#travel-mode[data-mode="compass"] .compass { display: block; }
+#travel-mode .compass { transform-origin: center; }
+#travel-actions kbd {
+  font: 600 12px system-ui;
+  border: 1px solid #fff8e870;
+  border-radius: 5px;
+  padding: 1px 5px;
+}
+#travel-actions button:active { background: #475050; }
+@media (pointer:coarse), (max-width: 620px) { #travel-actions kbd { display: none; } }
+#walk-stick, .walking .controls { display: none; }
+.walking #travel-actions { bottom: calc(max(5vh, env(safe-area-inset-bottom)) + 24px); }
+.walking #walk-stick {
+  display: grid;
+  place-items: center;
+  left: max(var(--edge), env(safe-area-inset-left));
+  bottom: max(5vh, env(safe-area-inset-bottom));
+  width: clamp(90px, 14vw, 114px);
+  aspect-ratio: 1;
+  pointer-events: auto;
+  touch-action: none;
+  border-radius: 50%;
+  cursor: grab;
+  background: rgba(24,33,40,.49);
+}
+#walk-stick:active { cursor: grabbing; }
+#walk-stick svg { position: absolute; width: 100%; height: 100%; stroke-width: 2.6; }
+#walk-stick i {
+  width: 41%;
+  aspect-ratio: 1;
+  background: #ffda75;
+  box-shadow: inset 0 -3px 0 #ae69275c, 0 3px 10px #0f1b245c;
+  border-radius: 50%;
+}
+@media(max-width: 700px), (pointer:coarse) {
+  #hud #notice { bottom: calc(max(5vh, env(safe-area-inset-bottom)) + 137px); }
+}
 #choose-segment {
   position: absolute;
   top: max(var(--edge), env(safe-area-inset-top));

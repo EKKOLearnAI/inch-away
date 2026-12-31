@@ -133,7 +133,8 @@ async function decode(ctx, data) {
 
 const mix = { engine: 0.448, birds: 0.45, wind: 0.34 };
 
-export function audioSystem(ride) {
+export function audioSystem(car) {
+  let ride = car;
   const { birds } = window.gameAudio;
   delete window.gameAudio;
   let ctx,
@@ -191,9 +192,10 @@ export function audioSystem(ride) {
     gain.setTargetAtTime(level * mix.birds, ctx.currentTime, 0.15);
   }
 
-  function update(pedal) {
+  function update(pedal, walker = null) {
+    ride = walker ?? car;
     if (!ctx) return;
-    setMotor(ride.speed, pedal, true);
+    setMotor(car.speed, pedal, !walker);
     updateBirds();
     const speed = speedFraction(ride.speed);
     const gust = Math.exp(-(((-ride.z - colS) / 27) ** 2));
@@ -228,7 +230,7 @@ export function audioSystem(ride) {
       birdChannel = channel(0);
       setWind = mountainWind(ctx, channel(mix.wind));
       sync();
-      update(false);
+      update(false, ride === car ? null : ride);
     }
     if (ctx.state === 'suspended') ctx.resume();
   }

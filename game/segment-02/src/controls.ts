@@ -1,3 +1,4 @@
+import type { Walker } from '../../journey/walking.ts';
 import { destination } from '../../segment-03/src/route.ts';
 import { drivingFrames, motionFps } from '../../shared/frames.ts';
 import { audioSystem } from './sound.ts';
@@ -75,12 +76,13 @@ export function controls(el, compose, capture, obstacles, route) {
   }
   const ride = departure(loadStartPose());
   const sound = audioSystem(ride);
-  const state = { spin: 0, lift: 0, zoom: 1, ride };
+  const state = { spin: 0, lift: 0, zoom: 1, ride, walker: null as Walker | null };
   const keys = new Set(),
     presses = new Map(),
     pointers = new Map();
   let tipTimer;
   const { queue, stop } = drivingFrames(tick, capture, () => menu?.open);
+  const walking = route?.walkControls?.(state, route, queue, clearInput, hint);
 
   function hint(text) {
     clearTimeout(tipTimer);
@@ -89,6 +91,11 @@ export function controls(el, compose, capture, obstacles, route) {
     tipTimer = setTimeout(() => (notice.style.opacity = 0), 4200);
   }
   function clearInput() {
+    walking?.release();
+    if (state.walker) {
+      state.walker.speed = state.walker.stride = 0;
+      state.walker.step = null;
+    }
     keys.clear();
     pointers.clear();
     presses.clear();
@@ -122,7 +129,7 @@ export function controls(el, compose, capture, obstacles, route) {
       stop();
       clearInput();
       ride.speed = 0;
-      sound(false);
+      sound(false, state.walker);
     }
     function select(pose, usePreview = false) {
       clearTimeout(tipTimer);
@@ -130,6 +137,7 @@ export function controls(el, compose, capture, obstacles, route) {
       next.hidden = true;
       savedPose = undefined;
       preview = usePreview;
+      walking?.reset();
       // The audio graph and the renderer follow the original vehicle.
       Object.assign(ride, departure(pose));
       route.resetSurface();
@@ -160,6 +168,12 @@ export function controls(el, compose, capture, obstacles, route) {
       reverse = held('reverse', 'KeyS', 'ArrowDown');
     const turn = Number(held('left', 'KeyA', 'ArrowLeft')) - Number(held('right', 'KeyD', 'ArrowRight'));
     const brake = keys.has('Space');
+    if (state.walker) {
+      const moving = walking.tick(dt, brake ? 0 : -turn, brake ? 0 : Number(gas) - Number(reverse));
+      const rate = compose(state, dt);
+      sound(false, state.walker);
+      return moving || pointers.size ? motionFps : rate;
+    }
     const wasBlocked = r.blocked;
     const previousZ = r.z;
     if (advance(r, dt, { gas, reverse, turn, brake }, nearby(r.z))) {
@@ -242,6 +256,7 @@ export function controls(el, compose, capture, obstacles, route) {
     if (menu?.open) return;
     if (code === 'Space' || code.startsWith('Arrow')) e.preventDefault();
     if (e.repeat) return;
+    if (code === 'KeyE' && walking) return walking.toggle();
     if (code === 'KeyC') return centerWheel();
     if (code === 'KeyR') return reset();
     if (
@@ -267,14 +282,14 @@ export function controls(el, compose, capture, obstacles, route) {
       ride.speed = 0;
       ride.steer = 0;
       indicate(ride);
-      sound(false);
+      sound(false, state.walker);
     });
   }
   addEventListener('blur', () => {
     clearInput();
     ride.speed = 0;
     ride.steer = 0;
-    sound(false);
+    sound(false, state.walker);
   });
   $('#hud').hidden = capture;
   indicate(ride);

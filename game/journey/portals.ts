@@ -1,6 +1,7 @@
 import * as T from 'three';
 import type { Door } from './segments.ts';
 import type { Ride } from '../shared/motion.ts';
+import type { Walker } from './walking.ts';
 
 import { smooth, vec } from '../shared/lib.ts';
 import { skyShader, skyUniforms } from '../shared/sky.ts';
@@ -208,11 +209,11 @@ export function portals(
   let elapsed = 0,
     previous = '',
     after = 0;
-  function update(ride: Ride, dt: number, prepare: PaintBank) {
+  function update(ride: Ride | Walker, dt: number, prepare: PaintBank) {
     u.time.value += dt;
     elapsed += dt;
     if (!dt) after = 0;
-    if (ride.transfer) {
+    if ('transfer' in ride && ride.transfer) {
       after = 0.32;
       ride.transfer = null;
     } else after = Math.max(0, after - dt);
@@ -226,7 +227,7 @@ export function portals(
     if (gap < -0.01) return false;
     const eye = localPoint(source, camera.position.x, camera.position.z);
     const facing = sign * eye.z;
-    const approach = ride.speed * sign * Math.cos(ride.yaw - source.yaw);
+    const approach = 'stride' in ride ? 0 : ride.speed * sign * Math.cos(ride.yaw - source.yaw);
     if (gap >= 65) {
       if (dt && !capture && approach > 0 && facing > 0 && !prepared.has(door.key)) look(door, eye, prepare, true);
       return false;

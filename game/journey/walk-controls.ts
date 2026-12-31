@@ -1,0 +1,118 @@
+import { canBoard, leaveCar, walk, type Walker } from './walking.ts';
+import type { Ride } from '../shared/motion.ts';
+
+export function walkControls(
+  state: { ride: Ride; walker: Walker | null; spin: number; zoom: number; lift: number },
+  route, queue, clearInput, hint,
+) {
+  const { ride } = state;
+  const hud = document.querySelector<HTMLElement>('#hud');
+  const touch = matchMedia('(pointer:coarse)');
+  const actions = document.createElement('div');
+  actions.id = 'travel-actions';
+  const button = document.createElement('button');
+  button.id = 'travel-mode';
+  button.className = 'glass';
+  button.setAttribute('aria-keyshortcuts', 'E');
+  button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">
+    <g class="on-foot"><circle cx="14" cy="4" r="2"/><path d="m5 13 2-4 5-2 3 5 4 1M12 7l-2 7 5 3 1 5M10 14l-1 4-4 3"/></g>
+    <g class="drive"><path d="m4 11 2-6h12l2 6M3 18h18v-6l-1-1H4l-1 1zM5 18v2m14-2v2M6 14h2m8 0h2"/></g>
+    <path class="compass" d="M12 2 4 21l8-4 8 4z" fill="currentColor"/>
+    </svg><span></span><kbd>E</kbd>`;
+  const label = button.querySelector('span');
+  const arrow = button.querySelector<SVGElement>('.compass');
+  const stick = document.createElement('div');
+  stick.id = 'walk-stick';
+  stick.className = 'glass';
+  stick.setAttribute('aria-label', '拖动摇杆行走');
+  stick.innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="m45 12 5-5 5 5M45 88l5 5 5-5M12 45l-5 5 5 5M88 45l5 5-5 5"/></svg><i></i>';
+  actions.append(button);
+  hud.append(actions, stick);
+  const thumb = stick.querySelector('i');
+  let pointer: number | null = null, horizontal = 0, vertical = 0;
+
+  function release() {
+    pointer = null;
+    horizontal = vertical = 0;
+    thumb.style.transform = '';
+  }
+  function drag(e: PointerEvent) {
+    if (pointer !== e.pointerId) return;
+    const rect = stick.getBoundingClientRect();
+    const x = e.clientX - rect.left - rect.width / 2;
+    const y = e.clientY - rect.top - rect.height / 2;
+    const reach = rect.width * 0.31;
+    const length = Math.hypot(x, y);
+    const scale = length < 4 ? 0 : 1 / Math.max(reach, length);
+    horizontal = x * scale;
+    vertical = -y * scale;
+    thumb.style.transform = 'translate(' + horizontal * reach + 'px,' + -vertical * reach + 'px)';
+    queue();
+  }
+  stick.onpointerdown = (e) => {
+    if (pointer != null) return;
+    pointer = e.pointerId;
+    stick.setPointerCapture(pointer);
+    drag(e);
+  };
+  stick.onpointermove = drag;
+  stick.onpointerup = stick.onpointercancel = stick.onlostpointercapture = (e) => {
+    if (pointer === e.pointerId) release();
+  };
+  stick.oncontextmenu = (e) => e.preventDefault();
+
+  function towardCar(p: Walker) {
+    return Math.atan2(p.x - ride.x, p.z - ride.z) - ride.follow;
+  }
+  function update() {
+    const p = state.walker;
+    const mode = !p ? 'on-foot' : canBoard(ride, p) ? 'drive' : 'compass';
+    if (button.dataset.mode !== mode) {
+      button.dataset.mode = mode;
+      label.textContent = !p ? '下车' : mode === 'drive' ? '上车' : '找车';
+      button.title = label.textContent + ' (E)';
+    }
+    if (mode === 'compass') arrow.style.transform = 'rotate(' + (state.spin - towardCar(p)) + 'rad)';
+  }
+  function reset() {
+    state.walker = null;
+    hud.classList.remove('walking');
+    update();
+  }
+  function toggle() {
+    if (route.menu.open) return;
+    if (ride.speed) return hint('请先停车再下车');
+    const p = state.walker;
+    if (p && !canBoard(ride, p)) {
+      state.spin = towardCar(p);
+      state.lift = 0;
+      state.zoom = 1;
+      hint('已面向小黄车，走近后可以上车');
+    } else {
+      const next = p ?? leaveCar(route, ride);
+      if (!next) return hint('这里没有落脚处，换个地方停车吧');
+      clearInput();
+      ride.steer = 0;
+      ride.blocked = null;
+      ride.brake = false;
+      state.walker = p ? null : next;
+      state.spin = state.lift = 0;
+      state.zoom = 1;
+      hud.classList.toggle('walking', !!state.walker);
+      hint(p ? '已上车' : touch.matches ? '拖动摇杆行走 · 滑动画面环顾' : 'WASD 行走 · 拖动环顾');
+    }
+    update();
+    queue();
+  }
+  button.onclick = toggle;
+  update();
+  return {
+    toggle, reset, release,
+    tick(dt: number, right: number, forward: number) {
+      const p = state.walker;
+      walk(route, ride, p, dt, state.spin, right + horizontal, forward + vertical);
+      update();
+      return !!(right || forward || horizontal || vertical || p.stride);
+    },
+  };
+}
