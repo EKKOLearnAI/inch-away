@@ -138,6 +138,44 @@ export function traveler(seated = false) {
   return { root, body, coat, head, scarf, limbs };
 }
 
+// A brief spiral of sunlit flecks around the traveler. These are particles,
+// independent of the traveler's scale so the last few can drift away.
+export function scarfWind() {
+  const geometry = new T.BufferGeometry();
+  const seeds = new Float32Array(36 * 3);
+  for (let i = 0; i < seeds.length; i++) seeds[i] = (i * 0.618034 + 0.13 * i * i) % 1;
+  geometry.setAttribute('position', new T.BufferAttribute(seeds, 3));
+  const time = { value: 0 };
+  const material = new T.ShaderMaterial({
+    uniforms: { time }, transparent: true, depthWrite: false,
+    vertexShader: `
+      uniform float time;
+      varying float alpha;
+      void main() {
+        float t = clamp((time - .25*position.x)/.75, 0., 1.);
+        float angle = position.y*6.283 + 5.9*t;
+        float radius = (.15+.43*t)*(.75+.51*position.z);
+        vec3 p=vec3(cos(angle)*radius, .1+.67*position.x+.58*t, sin(angle)*radius+.18*t);
+        vec4 view=modelViewMatrix*vec4(p,1.);
+        gl_Position=projectionMatrix*view;
+        alpha=sin(3.14159*t);
+        gl_PointSize=clamp((23.+81.*pow(position.z,3.))*alpha/-view.z,1.,26.);
+      }`,
+    fragmentShader: `
+      varying float alpha;
+      void main(){
+        vec2 p=abs(gl_PointCoord-.5)*2.;
+        float glint=1.-smoothstep(.0,.98,p.x+p.y+5.*p.x*p.y);
+        float light=.31*(1.-smoothstep(.0,1.,length(p)));
+        gl_FragColor=vec4(2.6,1.55,.42,alpha*(glint+light));
+      }`,
+  });
+  const motes = new T.Points(geometry, material);
+  motes.frustumCulled = false;
+  motes.visible = false;
+  return { motes, time };
+}
+
 // A single bounded draw for transient sole marks, like the tire ribbons.
 // Subdivide each patch so it can follow gravel ruts and curved sandbanks.
 export function bootMarks(capacity: number) {

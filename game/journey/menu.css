@@ -29,6 +29,7 @@
   padding: 1px 5px;
 }
 #travel-actions button:active, #travel-actions .brisk { background: #475050; }
+#travel-mode:disabled { opacity: .65; cursor: default; }
 #travel-actions [data-action="hurry"] { height: 51px; padding-bottom: 6px; }
 #travel-actions [data-action="hurry"]::before, #travel-actions i {
   content: "";

@@ -21,6 +21,7 @@ export interface Walker extends Pose {
   stamina: number;
   tired: boolean;
   haste: number;
+  change?: { boarding: boolean; progress: number };
   step?: Footfall;
   immersion?: number;
   wetSoles?: number;

@@ -2,7 +2,7 @@ import { MeshStandardMaterial, CanvasTexture, WebGLRenderTarget, type Perspectiv
 import type { Door } from './segments.ts';
 import type { Ride, DriveInput, Obstacle } from '../shared/motion.ts';
 import { modelLibrary } from '../model-library/panel.ts';
-import { traveler } from '../model-library/models/traveler.ts';
+import { scarfWind, traveler } from '../model-library/models/traveler.ts';
 import { cockpit, driverView } from './cockpit.ts';
 import { walkControls } from './walk-controls.ts';
 import { cameraHandoff, poseTraveler, walkingCamera } from './on-foot.ts';
@@ -97,8 +97,9 @@ async function init() {
   const params = new URLSearchParams(location.search);
   const person = review ? traveler() : null;
   const cabin = review ? cockpit(car) : null;
+  const wind = review ? scarfWind() : null;
   const handoff = cameraHandoff(camera);
-  if (person) scene.add(person.root);
+  if (person) scene.add(person.root, wind.motes);
   const snow = powder(scene, car, road.height);
   const mirror = puddleMirror(scene, renderer, camera, car, handheld, person?.root);
   car.setDirt(Number(params.get('dirt')));
@@ -221,8 +222,9 @@ async function init() {
     const z = subject.z;
     car.park(x, ride.z, yaw, snow.support);
     if (person) {
+      wind.motes.visible = false;
       person.root.visible = !!walker;
-      if (walker) poseTraveler(person, walker, bootHeight);
+      if (walker) poseTraveler(person, walker, bootHeight, car, wind);
       cabin(ride, !walker, view.cockpit);
     }
     const focusPoint = walker ? person.root.position : car.position;
@@ -246,7 +248,8 @@ async function init() {
     const enclosed = smooth(1390, 1431, s);
     highlands.visible = s > 144 && s < 1610;
     camera.far = beach ? 620 : 67 + (1720 - 67) * smooth(158, 224, s) * (1 - enclosed) + 23 * enclosed;
-    const bending = brushPlants(car, dt, walker);
+    const grounded = walker?.change ? null : walker;
+    const bending = brushPlants(car, dt, grounded);
     car.motion(distance, steer, brake);
     shadow(x, ride.z, yaw, car.wheelOffset);
     const windmill = Math.abs(s - 82.4) < 14;
@@ -256,7 +259,7 @@ async function init() {
     const scale = capture ? 1 : quality(s, dt, subject.speed);
     sun(
       focusPoint,
-      previousSteer !== steer || !!walker?.stride || camera.userData.inside !== !!view.cockpit || (dt > 0 && movingShadows),
+      previousSteer !== steer || !!walker?.stride || !!walker?.change || camera.userData.inside !== !!view.cockpit || (dt > 0 && movingShadows),
       scale < 1 && segment.id === '04' ? dt : 0,
     );
     previousSteer = steer;
@@ -267,20 +270,20 @@ async function init() {
       water?.(null, 0);
       water = surface;
     }
-    const wet = water(ride, dt, walker);
+    const wet = water(ride, dt, grounded);
     const drying = prints?.update(walker, beach, dt);
 
     car.updateSnow();
     snow.update(ride, dt, walker);
     const inside = !!view.cockpit;
-    const walking = !!walker;
+    const walking = !!walker && !walker.change?.boarding;
     handoff.begin(walking, inside || camera.userData.inside ? 0 : dt);
     camera.userData.inside = inside;
     const depth = inside
       ? driverView(camera, car, view)
       : walking
         ? walkingCamera(camera, person.root, view, nearby(z), route, dt)
-        : orbitCamera(camera, car, view, nearby(z), route, dt);
+        : orbitCamera(camera, car, walker ? { ...view, walker: null } : view, nearby(ride.z), route, dt);
     const focus = handoff.finish(depth, dt);
     const portalActive = gateway.update(subject, dt, glimpse);
     if (fields.visible) updateMeadow(dt, z);

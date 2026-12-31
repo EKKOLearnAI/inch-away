@@ -7,6 +7,7 @@ export function walkControls(
 ) {
   const { ride } = state;
   const hud = document.querySelector<HTMLElement>('#hud');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const touch = matchMedia('(pointer:coarse)');
   const actions = document.createElement('div');
   actions.id = 'travel-actions';
@@ -83,6 +84,7 @@ export function walkControls(
   }
   function update() {
     const p = state.walker;
+    button.disabled = !!p?.change;
     if (p) {
       const percent = Math.round(p.stamina * 100);
       if (meter.getAttribute('aria-valuenow') !== String(percent)) {
@@ -120,7 +122,7 @@ export function walkControls(
     update();
   }
   function toggle() {
-    if (route.menu.open) return;
+    if (route.menu.open || state.walker?.change) return;
     if (ride.speed) return hint('请先停车再下车');
     const p = state.walker;
     if (p && !canBoard(ride, p)) {
@@ -136,7 +138,9 @@ export function walkControls(
       ride.blocked = null;
       ride.brake = false;
       state.cockpit = false;
-      state.walker = p ? null : next;
+      state.walker = next;
+      if (!reduced.matches) next.change = { boarding: !!p, progress: 0 };
+      else if (p) reset();
       state.spin = state.lift = 0;
       state.zoom = 1;
       hud.classList.toggle('walking', !!state.walker);
@@ -152,6 +156,17 @@ export function walkControls(
     toggle, reset, release, switchView,
     tick(dt: number, right: number, forward: number, brisk: boolean) {
       const p = state.walker;
+      if (p.change) {
+        const { boarding } = p.change;
+        p.change.progress += dt / (boarding ? 0.72 : 0.86);
+        if (p.change.progress < 1) return true;
+        p.change = null;
+        if (boarding) {
+          clearInput();
+          reset();
+          return true;
+        }
+      }
       walk(route, ride, p, dt, state.spin, right + horizontal, forward + vertical, brisk);
       update();
       return !!(right || forward || horizontal || vertical || p.stride || p.stamina < 1);
