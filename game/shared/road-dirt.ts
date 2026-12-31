@@ -160,6 +160,7 @@ export function roadDirt(bodyMaterials, wheelMaterials, mudMap, axle, radius) {
     };
   }
   for (const key of ['paint', 'chrome', 'tyre', 'seal']) finish(bodyMaterials[key], key === 'paint', false);
+  if (bodyMaterials.skin) finish(bodyMaterials.skin, true, false);
   for (const [key, material] of Object.entries(wheelMaterials)) finish(material, key === 'paint', true);
 
   return (level) => {

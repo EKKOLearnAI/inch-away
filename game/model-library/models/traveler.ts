@@ -28,8 +28,9 @@ function outdoorFabric(material: T.MeshStandardMaterial) {
 
 // Local -Z is forward, just like the Beetle. Keep the joints outside the
 // rigid batches so the library and the animated figure share the same meshes.
-export function traveler() {
-  const root = modelRoot('traveler', '麦黄帽与旧皮包');
+export function traveler(seated = false) {
+  const root = modelRoot('traveler', seated ? '握着方向盘' : '麦黄帽与旧皮包');
+  if (seated) root.name = '小旅人驾驶员';
   const felt = mat(0xffba30, 0.92), band = mat(0xa35624);
   const wool = mat(0xc63720, 0.95), stripe = mat(0xffdf96);
   const jacket = mat(0x22726e, 0.83), hem = mat(0x12494b), pants = mat(0x344153);
@@ -37,7 +38,11 @@ export function traveler() {
   const brass = mat(0xf6bd59, 0.32, 0.58), canvas = mat(0x93b4a1);
   const hair = mat(0x432117, 0.83), skin = mat(0xffbd85), cheeks = mat(0xf68b65);
   const eyes = mat(0x221417, 0.27), white = mat(0xfff4d3);
-  for (const fabric of [felt, canvas, jacket]) outdoorFabric(fabric);
+  if (seated) {
+    for (const fabric of [felt, band, skin, wool, hair, jacket, white, cheeks]) {
+      fabric.emissive.copy(fabric.color).multiplyScalar(0.32);
+    }
+  } else for (const fabric of [felt, canvas, jacket]) outdoorFabric(fabric);
   const body = group(root, 0, 0.375);
   const coat = group(body);
   box(coat, jacket, 0, 0.146, 0, 0.346, 0.397, 0.258, 0.108);
@@ -121,11 +126,16 @@ export function traveler() {
     box(boot, leather, 0, 0.003, -0.029, 0.15, 0.105, 0.219, 0.051);
     for (const z of [-0.066, -0.096]) box(boot, stripe, 0, 0.052, z, 0.076, 0.011, 0.011);
     batch(boot);
-    const contact = shade(root, side * 0.092, 0.012, 0, 0.31, 0.41, 0.63);
+    const contact = seated ? null : shade(root, side * 0.092, 0.012, 0, 0.31, 0.41, 0.63);
+    if (seated) {
+      leg.rotation.x = 1.38;
+      shin.rotation.x = -1.13;
+      boot.rotation.x = -0.25;
+    }
     return { side, arm, leg, shin, boot, contact };
   });
-  root.visible = false;
-  return { root, body, head, scarf, limbs };
+  root.visible = seated;
+  return { root, body, coat, head, scarf, limbs };
 }
 
 // A single bounded draw for transient sole marks, like the tire ribbons.

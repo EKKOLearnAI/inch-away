@@ -2,7 +2,7 @@ import { canBoard, leaveCar, walk, type Walker } from './walking.ts';
 import type { Ride } from '../shared/motion.ts';
 
 export function walkControls(
-  state: { ride: Ride; walker: Walker | null; spin: number; zoom: number; lift: number },
+  state: { ride: Ride; walker: Walker | null; spin: number; zoom: number; lift: number; cockpit: boolean },
   route, queue, clearInput, hint,
 ) {
   const { ride } = state;
@@ -10,6 +10,13 @@ export function walkControls(
   const touch = matchMedia('(pointer:coarse)');
   const actions = document.createElement('div');
   actions.id = 'travel-actions';
+  const camera = document.createElement('button');
+  camera.id = 'car-view';
+  camera.className = 'glass';
+  camera.setAttribute('aria-keyshortcuts', 'V');
+  camera.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/>
+    </svg><span></span><kbd>V</kbd>`;
   const hurry = document.createElement('button');
   hurry.className = 'glass';
   hurry.dataset.action = 'hurry';
@@ -36,7 +43,7 @@ export function walkControls(
   stick.className = 'glass';
   stick.setAttribute('aria-label', '拖动摇杆行走');
   stick.innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="m45 12 5-5 5 5M45 88l5 5 5-5M12 45l-5 5 5 5M88 45l5 5-5 5"/></svg><i></i>';
-  actions.append(button, hurry);
+  actions.append(camera, button, hurry);
   hud.append(actions, stick);
   const thumb = stick.querySelector('i');
   let pointer: number | null = null, horizontal = 0, vertical = 0;
@@ -86,6 +93,9 @@ export function walkControls(
       hurry.classList.toggle('brisk', p.haste > 0.1 && p.speed > 0 && !p.tired);
       const caption = p.tired ? '恢复' : '急行';
       if (effort.textContent !== caption) effort.textContent = caption;
+    } else {
+      camera.querySelector('span').textContent = state.cockpit ? '车外' : '车内';
+      camera.title = state.cockpit ? '切换到车外 (V)' : '切换到车内 (V)';
     }
     const mode = !p ? 'on-foot' : canBoard(ride, p) ? 'drive' : 'compass';
     if (button.dataset.mode !== mode) {
@@ -95,8 +105,17 @@ export function walkControls(
     }
     if (mode === 'compass') arrow.style.transform = 'rotate(' + (state.spin - towardCar(p)) + 'rad)';
   }
+  function switchView() {
+    if (route.menu.open || state.walker) return;
+    state.cockpit = !state.cockpit;
+    state.spin = state.lift = 0;
+    state.zoom = 1;
+    update();
+    queue();
+  }
   function reset() {
     state.walker = null;
+    state.cockpit = false;
     hud.classList.remove('walking');
     update();
   }
@@ -116,6 +135,7 @@ export function walkControls(
       ride.steer = 0;
       ride.blocked = null;
       ride.brake = false;
+      state.cockpit = false;
       state.walker = p ? null : next;
       state.spin = state.lift = 0;
       state.zoom = 1;
@@ -126,9 +146,10 @@ export function walkControls(
     queue();
   }
   button.onclick = toggle;
+  camera.onclick = switchView;
   update();
   return {
-    toggle, reset, release,
+    toggle, reset, release, switchView,
     tick(dt: number, right: number, forward: number, brisk: boolean) {
       const p = state.walker;
       walk(route, ride, p, dt, state.spin, right + horizontal, forward + vertical, brisk);

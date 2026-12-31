@@ -43,7 +43,7 @@
 #travel-actions i { transform-origin: left; background: #ffda75; }
 #travel-actions .resting i { background: #fc9169; }
 @media (pointer:coarse), (max-width: 620px) { #travel-actions kbd { display: none; } }
-#walk-stick, .walking .controls, #hud:not(.walking) [data-action="hurry"] { display: none; }
+#walk-stick, .walking .controls, .walking #car-view, #hud:not(.walking) [data-action="hurry"] { display: none; }
 .walking #travel-actions { bottom: max(5vh, env(safe-area-inset-bottom)); flex-direction: column; align-items: end; }
 .walking #walk-stick {
   display: grid;

@@ -3,6 +3,7 @@ import type { Door } from './segments.ts';
 import type { Ride, DriveInput, Obstacle } from '../shared/motion.ts';
 import { modelLibrary } from '../model-library/panel.ts';
 import { traveler } from '../model-library/models/traveler.ts';
+import { cockpit, driverView } from './cockpit.ts';
 import { walkControls } from './walk-controls.ts';
 import { cameraHandoff, poseTraveler, walkingCamera } from './on-foot.ts';
 import { footprints } from './footprints.ts';
@@ -89,11 +90,13 @@ async function init() {
   const updateLakes = glacialLakes(scene, renderer, handheld, maps);
   const car = beetle(scene, maps.brown_mud_02_diff, {
     handheld,
+    cabin: review,
     landscapeLayer: reflectionLayer,
     openness,
   });
   const params = new URLSearchParams(location.search);
   const person = review ? traveler() : null;
+  const cabin = review ? cockpit(car) : null;
   const handoff = cameraHandoff(camera);
   if (person) scene.add(person.root);
   const snow = powder(scene, car, road.height);
@@ -211,7 +214,7 @@ async function init() {
       for (const restore of putBack) restore();
     }
   }
-  function compose(view: { ride: Ride; walker?: Walker; spin: number; lift: number; zoom: number }, dt = 0) {
+  function compose(view: { ride: Ride; walker?: Walker; cockpit?: boolean; spin: number; lift: number; zoom: number }, dt = 0) {
     const { ride, walker } = view;
     const { x, yaw, steer, distance, brake } = ride;
     const subject = walker ?? ride;
@@ -220,6 +223,7 @@ async function init() {
     if (person) {
       person.root.visible = !!walker;
       if (walker) poseTraveler(person, walker, bootHeight);
+      cabin(ride, !walker, view.cockpit);
     }
     const focusPoint = walker ? person.root.position : car.position;
     menu?.update(z);
@@ -252,7 +256,7 @@ async function init() {
     const scale = capture ? 1 : quality(s, dt, subject.speed);
     sun(
       focusPoint,
-      previousSteer !== steer || !!walker?.stride || (dt > 0 && movingShadows),
+      previousSteer !== steer || !!walker?.stride || camera.userData.inside !== !!view.cockpit || (dt > 0 && movingShadows),
       scale < 1 && segment.id === '04' ? dt : 0,
     );
     previousSteer = steer;
@@ -268,10 +272,15 @@ async function init() {
 
     car.updateSnow();
     snow.update(ride, dt, walker);
-    handoff.begin(!!walker, dt);
-    const depth = walker
-      ? walkingCamera(camera, person.root, view, nearby(z), route, dt)
-      : orbitCamera(camera, car, view, nearby(z), route, dt);
+    const inside = !!view.cockpit;
+    const walking = !!walker;
+    handoff.begin(walking, inside || camera.userData.inside ? 0 : dt);
+    camera.userData.inside = inside;
+    const depth = inside
+      ? driverView(camera, car, view)
+      : walking
+        ? walkingCamera(camera, person.root, view, nearby(z), route, dt)
+        : orbitCamera(camera, car, view, nearby(z), route, dt);
     const focus = handoff.finish(depth, dt);
     const portalActive = gateway.update(subject, dt, glimpse);
     if (fields.visible) updateMeadow(dt, z);

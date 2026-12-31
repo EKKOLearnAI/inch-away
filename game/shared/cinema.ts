@@ -180,7 +180,10 @@ const lensPass = (lensSamples: number) =>
   common +
   `
  uniform vec3 lensPosition;
+ uniform bool insideCar;
  float coc(float z){
+   // Keep nearby instruments legible while focusing down the road.
+   if(insideCar) return .00135*(1.-smoothstep(.17,.43,z));
    // Keep the near focus falloff. Past the open road the lens is focused at infinity.
    if(z>far-4.) return 0.;
    float blur = max(0.,abs(1.-focus/z)-.15*proximity)/proximity;
@@ -305,6 +308,7 @@ export function cinema(
     'worldFromEye',
     'lookingUp',
     'proximity',
+    'insideCar',
     'altitude',
   ])
     u[key] = { value: null };
@@ -364,6 +368,7 @@ export function cinema(
     u.altitude.value = altitude;
     u.lookingUp.value = camera.userData.lookingUp;
     u.proximity.value = camera.userData.proximity;
+    u.insideCar.value = !!camera.userData.inside;
     u.worldFromEye.value.setFromMatrix4(camera.matrixWorld);
     u.sunShadow.value = sun.shadow.map.texture;
     u.viewToLight.value.multiplyMatrices(sun.shadow.matrix, camera.matrixWorld);

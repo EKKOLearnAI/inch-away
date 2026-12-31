@@ -128,6 +128,15 @@ function shell(car, paint) {
   });
   // Smooth the weld along the middle of the rear panel.
   const normal = body.geometry.attributes.normal;
+  if (paint.map) {
+    const position = body.geometry.attributes.position;
+    const uv = new T.BufferAttribute(new Float32Array(position.count * 2), 2);
+    for (let k = 0; k < position.count; k++) {
+      const a = Math.atan2(position.getX(k), position.getZ(k)) / TAU;
+      uv.setXY(k, a < 0 ? a + 1 : a, (position.getY(k) - y0) / (y1 - y0));
+    }
+    body.geometry.setAttribute('uv', uv);
+  }
   for (let k = 0; k < normal.count; k += 145) {
     const n = vec()
       .fromBufferAttribute(normal, k)
@@ -140,12 +149,31 @@ function shell(car, paint) {
 
 // Project a curved window and its rubber and metal surrounds onto the same
 // continuous shell. The trim stays flush when seen from a grazing angle.
-function pane(car, project, outline, { glass, seal, chrome }) {
+function pane(car, project, outline, { glass, seal, chrome, skin }) {
   const shape = new T.CatmullRomCurve3(
     outline.map(([x, y]) => vec(x, y, 0)),
     true,
   );
   const rim = shape.getSpacedPoints(88).slice(0, -1);
+  // Unwrap the exact projected rim into the shell's cylindrical UVs. The
+  // rear pane crosses the seam, so punch both halves of it in the same mask.
+  if (skin) {
+    const canvas = skin.map.image;
+    const ctx = canvas.getContext('2d');
+    ctx.globalCompositeOperation = 'destination-out';
+    const points = rim.map((p) => {
+      const [x, y, z] = project(p.x, p.y, 0);
+      return [Math.atan2(x, z) / TAU, (y1 - y) / (y1 - y0)];
+    });
+    for (const offset of [0, 1]) {
+      ctx.beginPath();
+      for (const [u, v] of points) {
+        const angle = u - Math.round(u - points[0][0]);
+        ctx.lineTo((angle + offset) * canvas.width, v * canvas.height);
+      }
+      ctx.fill();
+    }
+  }
   const center = rim.reduce((a, b) => a.add(b), vec()).multiplyScalar(1 / rim.length);
   sheet(car, glass, rim.length, 15, (t, u) => {
     const p = center.clone().lerp(rim[Math.round(t * rim.length) % rim.length], u);
@@ -180,11 +208,11 @@ function cabin(car, finishes) {
       [0.395, 1.082],
       [0.446, 1.126],
       [0.435, 1.245],
-      [0.394, 1.316],
-      [0.316, 1.348],
-      [0, 1.37],
-      [-0.316, 1.348],
-      [-0.394, 1.316],
+      [0.394, finishes.skin ? 1.36 : 1.316],
+      [0.316, finishes.skin ? 1.413 : 1.348],
+      [0, finishes.skin ? 1.446 : 1.37],
+      [-0.316, finishes.skin ? 1.413 : 1.348],
+      [-0.394, finishes.skin ? 1.36 : 1.316],
       [-0.435, 1.245],
     ],
     finishes,
@@ -339,16 +367,17 @@ function cabin(car, finishes) {
     mirror.rotation.y = -s * 0.34;
     ball(mirror, chrome, 0, 0, 0, 0.082, 0.073, 0.034);
     ball(mirror, finishes.glass, 0, 0, 0.019, 0.074, 0.065, 0.019);
+    const rest = finishes.skin ? 0.047 : 0;
     const wiper = [
       endPoint(-1, 0.44 * s, 1.002, 0.029),
-      endPoint(-1, s * 0.275, 1.088, 0.04),
-      endPoint(-1, s * 0.189, 1.1, 0.04),
+      endPoint(-1, s * 0.275, 1.088 - rest, 0.04),
+      endPoint(-1, s * 0.189, 1.1 - rest, 0.04),
     ];
     line(car, chrome, wiper, 0.008);
     line(
       car,
       seal,
-      samples(9, (t) => endPoint(-1, s * (0.048 + t * 0.323), 1.094 + 0.018 * t, 0.042)),
+      samples(9, (t) => endPoint(-1, s * (0.048 + t * 0.323), 1.094 + 0.018 * t - rest, 0.042)),
       0.012,
     );
   }
@@ -792,6 +821,7 @@ export function beetle(scene: T.Scene, mudMap: T.Texture, environment: GlazingOp
   const materials = {
     glass,
     paint,
+    skin: environment.cabin ? paint.clone() : null,
     chrome: mat(0xe4e5ea, 0.146, 0.92, both),
     seam: mat(0x694413, 0.57),
     seal: mat(0x171712, 0.72, 0, both),
@@ -813,7 +843,14 @@ export function beetle(scene: T.Scene, mudMap: T.Texture, environment: GlazingOp
     part.userData.modelPart = name;
     return part;
   };
-  shell(assembly('车身外壳'), paint);
+  if (materials.skin) {
+    materials.skin.map = canvasMap(2048, 512, (ctx, w, h) => {
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, w, h);
+    });
+    materials.skin.alphaTest = 0.5;
+  }
+  shell(assembly('车身外壳'), materials.skin ?? paint);
   box(car, materials.seal, 0, 0.226, 0, 1.17, 0.075, 3.32, 0.036);
   cabin(assembly('车厢与车窗'), materials);
   fenders(assembly('翼子板与车灯'), materials);
@@ -822,6 +859,14 @@ export function beetle(scene: T.Scene, mudMap: T.Texture, environment: GlazingOp
   shade(car, 0, 0.034, 0, 2.42, 4.9, 0.9);
   shade(car, 0, 0.051, 0, 2.02, 4.22, 0.83);
   batch(car);
+  if (environment.cabin) {
+    glass.transparent = true;
+    glass.depthWrite = false;
+    glass.forceSinglePass = true;
+    car.traverse((o) => {
+      if ('material' in o && o.material === glass) o.castShadow = false;
+    });
+  }
   car.updateSnow = luggageSnow(car);
   const suspension = wheels(car, wheelMaterials);
   car.motion = (distance = 0, steer = 0, brake = false, lights = 0) => {

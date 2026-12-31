@@ -243,8 +243,8 @@ export function portals(
       pulse.z = Math.max(pulse.z, amount);
     }
     const point = vec(ride.x, ride.elevation + 0.96, ride.z).project(camera);
-    pulse.x = 0.5 + 0.5 * point.x;
-    pulse.y = 0.5 + 0.5 * point.y;
+    pulse.x = camera.userData.inside ? 0.5 : 0.5 + 0.5 * point.x;
+    pulse.y = camera.userData.inside ? 0.5 : 0.5 + 0.5 * point.y;
     const fade = (1 - smooth(46, 65, gap)) * smooth(0.12, 1.48, Math.abs(facing));
     if (!fade) return !!pulse.z;
     bounds.center.copy(root.position);

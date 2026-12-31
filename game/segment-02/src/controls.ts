@@ -76,7 +76,7 @@ export function controls(el, compose, capture, obstacles, route) {
   }
   const ride = departure(loadStartPose());
   const sound = audioSystem(ride);
-  const state = { spin: 0, lift: 0, zoom: 1, ride, walker: null as Walker | null };
+  const state = { spin: 0, lift: 0, zoom: 1, ride, walker: null as Walker | null, cockpit: false };
   const keys = new Set(),
     presses = new Map(),
     pointers = new Map();
@@ -258,6 +258,7 @@ export function controls(el, compose, capture, obstacles, route) {
     if (code === 'Space' || code.startsWith('Arrow')) e.preventDefault();
     if (e.repeat) return;
     if (code === 'KeyE' && walking) return walking.toggle();
+    if (code === 'KeyV' && walking) return walking.switchView();
     if (code === 'KeyC') return centerWheel();
     if (code === 'KeyR') return reset();
     if (
