@@ -129,12 +129,22 @@ async function checkWalking(page, mobile) {
   assert.equal(await footfalls(), heard, 'No repeated footfalls while standing still');
   const after = await page.evaluate(() => ({ ...journey.state.ride }));
   for (const key of ['x', 'z', 'yaw', 'distance']) assert.equal(after[key], parked[key]);
+  if (!mobile) {
+    await page.keyboard.press('i');
+    await waitForMouseLock(page);
+    assert.ok(await page.locator('#travel-actions').isHidden());
+  }
   const stop = await approachCar();
   await page.waitForFunction(() => journey.state.walker.blocked === '小黄车' &&
     document.querySelector('#notice').style.opacity === '1');
+  assert.ok(await page.locator('#notice[data-obstacle]').isVisible());
   assert.match(await page.locator('#notice').innerText(), mobile ? /点「上车」/ : /按 E 上车/);
   await stop();
   await page.waitForFunction(() => !journey.state.walker.blocked);
+  if (!mobile) {
+    await page.keyboard.press('i');
+    await page.waitForFunction(() => !document.pointerLockElement && !document.body.classList.contains('immersive'));
+  }
   await change();
   await airborne();
   assert.equal(await page.locator('#notice').innerText(), '已回到副驾');
@@ -255,6 +265,58 @@ async function checkCruise(page, mobile) {
   console.log(mobile ? 'Touch' : 'Keyboard', 'cruise, portal, takeover, arrival, visible blur and background pause passed');
 }
 
+function waitForMouseLock(page, locked = true) {
+  return page.waitForFunction(locked => document.body.classList.contains('immersive') &&
+    document.pointerLockElement === (locked ? journey.renderer.domElement : null), locked);
+}
+
+async function checkImmersive(page) {
+  const view = () => page.evaluate(() => [journey.state.spin, journey.state.lift]);
+  await page.click('#immersive-toggle');
+  await waitForMouseLock(page);
+  for (const selector of ['#journey-tools', '#weather', '#travel-actions', '.controls', '#notice'])
+    assert.ok(await page.locator(selector).isHidden(), selector);
+  const before = await view();
+  await page.mouse.move(500, 320);
+  await page.mouse.move(560, 350);
+  const turned = await view();
+  assert.notEqual(turned[0], before[0]);
+  assert.notEqual(turned[1], before[1]);
+  await page.keyboard.down('Alt');
+  await waitForMouseLock(page, false);
+  await page.mouse.move(620, 410);
+  assert.deepEqual(await view(), turned);
+  await page.keyboard.up('Alt');
+  await waitForMouseLock(page);
+  await page.keyboard.press('p');
+  await page.waitForFunction(() => journey.state.ride.speed > 0);
+  assert.ok(await page.locator('#notice').isHidden());
+  await page.keyboard.down('Alt');
+  await waitForMouseLock(page, false);
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await page.keyboard.up('Alt');
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await waitForMouseLock(page, false);
+  assert.equal(await page.locator('#cruise').getAttribute('aria-pressed'), 'true');
+  await page.mouse.click(400, 420);
+  await waitForMouseLock(page);
+  await page.keyboard.press('p');
+  await page.evaluate(() => setPose(journey.road.lane(13.45), 13.45, 0));
+  await page.keyboard.down('s');
+  await page.waitForFunction(() => journey.state.ride.blocked && document.querySelector('#notice').style.opacity === '1');
+  assert.ok(await page.locator('#notice[data-obstacle]').isVisible());
+  assert.match(await page.locator('#notice').innerText(), /向前驶离/);
+  await page.keyboard.up('s');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.pointerLockElement && !document.body.classList.contains('immersive'));
+  assert.ok(await page.locator('#immersive-toggle').isVisible());
+  await page.evaluate(() => {
+    const { x, z, yaw } = journey.road.itinerary.list[0].start;
+    setPose(x, z, yaw);
+  });
+  console.log('Immersive driving, free look, Alt, focus, obstacle hints and Escape passed');
+}
+
 async function checkDriverView(page) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.keyboard.press('e');
@@ -316,6 +378,8 @@ async function checkPage(page, url, mobile) {
   assert.ok(await page.evaluate(() => window.sceneReady && window.inchAway.active));
   await checkWalking(page, mobile);
   await checkCruise(page, mobile);
+  if (!mobile) await checkImmersive(page);
+  else assert.ok(await page.locator('#immersive-toggle').isHidden());
   const pose = () => page.evaluate(() => ({ ...journey.state.ride }));
   const start = await pose();
   const release = await accelerate(page, mobile);

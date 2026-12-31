@@ -1,3 +1,27 @@
+#immersive-toggle {
+  flex: none;
+  height: 44px;
+  background: #182128cc;
+  white-space: nowrap;
+}
+#immersive-toggle svg { color: #ffda75; }
+@media (max-width: 720px) {
+  #immersive-toggle { width: 44px; padding: 0; }
+  #immersive-toggle span { display: none; }
+}
+@media (max-width: 380px), (any-pointer: coarse) and (not (any-pointer: fine)) {
+  #immersive-toggle { display: none; }
+}
+body.immersive #hud > :not(#notice),
+body.immersive #hud #notice:not([data-obstacle]),
+body.immersive #weather { display: none !important; }
+body.immersive #hud #notice {
+  top: auto;
+  bottom: max(5vh, env(safe-area-inset-bottom));
+  max-width: calc(100% - 24px);
+  white-space: normal;
+}
+body.immersive > canvas { cursor: default; }
 #travel-actions, #walk-stick {
   position: absolute;
   color: #fff8e8;

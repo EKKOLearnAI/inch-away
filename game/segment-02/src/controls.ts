@@ -1,4 +1,5 @@
 import type { Walker } from '../../journey/walking.ts';
+import { bindImmersive } from '../../journey/immersive.ts';
 import type { TravelerChoice } from '../../journey/seating.ts';
 import { destination } from '../../segment-03/src/route.ts';
 import { drivingFrames, motionFps } from '../../shared/frames.ts';
@@ -86,9 +87,12 @@ export function controls(el, compose, capture, obstacles, route) {
   const { queue, stop } = drivingFrames(tick, capture, () => menu?.open, () => !!cruise?.active);
   const walking = route?.walkControls?.(state, route, queue, clearInput, hint);
   const cruise = walking?.cruise;
+  if (walking) bindImmersive(el, hint);
 
-  function hint(text, duration = 4200) {
+  function hint(text, duration = 4200, kind?: 'obstacle') {
+    if (!kind && document.body.classList.contains('immersive')) return () => {};
     clearTimeout(tipTimer);
+    notice.toggleAttribute('data-obstacle', kind === 'obstacle');
     notice.textContent = text;
     notice.style.opacity = 1;
     const hide = () => (notice.style.opacity = 0);
@@ -196,7 +200,7 @@ export function controls(el, compose, capture, obstacles, route) {
     const hit = advance(r, dt, input, nearby(r.z));
     if (cruise?.active && r.blocked) {
       cruise.cancel();
-      hint('巡航已停止 · 前方是' + r.blocked);
+      hint('巡航已停止 · 前方是' + r.blocked, 4200, 'obstacle');
     } else if (cruise?.active && input.brake && !r.speed) {
       cruise.cancel();
       hint('抵达' + itinerary.last.to + ' · 巡航结束');
@@ -209,7 +213,7 @@ export function controls(el, compose, capture, obstacles, route) {
               ? '已抵达' + destination
               : '沿山脊向右上坡 · 点击前往风雪垭口',
         );
-      } else hint('遇到' + r.blocked + (reverse ? '，向前驶离' : '，请倒车驶离'));
+      } else hint('遇到' + r.blocked + (reverse ? '，向前驶离' : '，请倒车驶离'), 4200, 'obstacle');
     }
     if (route && previousZ > startZ && r.z <= startZ && Math.abs(r.x - episode1Handoff.x) < 3.6) {
       try {

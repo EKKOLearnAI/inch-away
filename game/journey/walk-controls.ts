@@ -216,7 +216,7 @@ export function walkControls(
       // Reserve a safe landing before starting the return trip. If the
       // roadside is blocked neither occupant has to disappear or teleport.
       const next = exchange ? leaveCar(route, ride, 'driver') : p ?? leaveCar(route, ride);
-      if (!next) return hint('这里没有落脚处，换个地方停车吧');
+      if (!next) return hint('这里没有落脚处，换个地方停车吧', 4200, 'obstacle');
       clearInput();
       ride.steer = 0;
       ride.blocked = null;
@@ -289,7 +289,7 @@ export function walkControls(
       const previous = p.blocked;
       walk(route, ride, p, dt, state.spin, right + horizontal, forward + vertical, brisk);
       if (p.blocked && p.blocked !== previous) {
-        dismissBlock = hint(blockedHint(p.blocked, touch.matches), 0);
+        dismissBlock = hint(blockedHint(p.blocked, touch.matches), 0, 'obstacle');
       } else if (!p.blocked && dismissBlock) {
         if (p.speed) clearBlock();
         else if (previous) dismissBlock(1200);
