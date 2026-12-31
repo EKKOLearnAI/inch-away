@@ -2,6 +2,9 @@
 // so the build can validate the same registry that the game reads.
 /** @satisfies {Record<string, {name: string, category: string, keywords?: string}>} */
 export const registry = {
+  traveler: { name: '背包小旅人', category: '人物', keywords: '小人 司机 下车 行走 旅行者 围巾' },
+  'braided-traveler': { name: '麻花辫女孩', category: '人物', keywords: '小旅人 女生 双马尾 辫子 贝雷帽 司机' },
+  'beetle-cabin': { name: '小黄车内饰', category: '车辆', keywords: '驾驶舱 车内 座椅 仪表盘 方向盘 甲壳虫' },
   'valley-oak': {
     name: '虬枝古木',
     category: '草木与菌类',

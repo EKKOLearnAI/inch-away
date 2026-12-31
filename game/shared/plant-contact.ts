@@ -15,15 +15,18 @@ let lastYaw = 0, settling = 0;
 
 // A unilateral contact can push a stem farther over, never pull it back
 // through the chassis. Wheels leave a slowly relaxing set in the stem.
-function step(x, z, yaw, wheels, dt) {
+function step(x, z, yaw, wheels, dt, parked) {
   const c = Math.cos(yaw), s = Math.sin(yaw);
-  const cx = Math.floor(x * density), cz = Math.floor(z * density);
+  const carX = parked?.x ?? x, carZ = parked?.z ?? z;
+  const cx = Math.floor(carX * density), cz = Math.floor(carZ * density);
   const release = Math.exp(-dt * 2.7);
   for (const cell of cells.values()) cell.load = 0;
   for (let j = cz - 18; j <= cz + 18; j++) {
-    const dz = (j + 0.5) / density - z;
+    const dz = (j + 0.5) / density - carZ;
+    if (Math.abs(carZ + dz - z) > 7.75) continue;
     for (let i = cx - 18; i <= cx + 18; i++) {
-      const dx = (i + 0.5) / density - x;
+      const dx = (i + 0.5) / density - carX;
+      if (Math.abs(carX + dx - x) > 7.75) continue;
       const u = dx * c - dz * s, v = -dx * s - dz * c;
       const a = Math.max(0, Math.abs(u) - 0.30);
       const b = Math.max(0, Math.abs(v) - 1.16);
@@ -35,7 +38,7 @@ function step(x, z, yaw, wheels, dt) {
       const k = ((j & (size - 1)) * size + (i & (size - 1))) * 4;
       let cell = cells.get(k);
       if (!cell) {
-        cell = { tilt: 0, velocity: 0, set: 0, x: x + dx, z: z + dz };
+        cell = { tilt: 0, velocity: 0, set: 0, x: carX + dx, z: carZ + dz };
         cells.set(k, cell);
       }
       // Use the incoming face normal. A front corner parts the grass
@@ -51,12 +54,36 @@ function step(x, z, yaw, wheels, dt) {
       cell.set = Math.max(cell.set, tyre);
     }
   }
+  // The traveler parts a much narrower strip than the car. A boot leaves
+  // a light set, while taller flowers brushed by the coat spring back.
+  if (parked) {
+    const ix = Math.floor(x * density), iz = Math.floor(z * density);
+    for (let j = iz - 4; j <= iz + 4; j++) {
+      for (let i = ix - 4; i <= ix + 4; i++) {
+        const dx = (i + 0.5) / density - x, dz = (j + 0.5) / density - z;
+        const d = Math.hypot(dx, dz);
+        if (d >= 0.51) continue;
+        const k = ((j & (size - 1)) * size + (i & (size - 1))) * 4;
+        let cell = cells.get(k);
+        if (!cell) {
+          cell = { tilt: 0, velocity: 0, set: 0, load: 0, x: x + dx, z: z + dz };
+          cells.set(k, cell);
+        }
+        if (cell.tilt < 0.03) {
+          cell.xDir = dx / (d || 1);
+          cell.zDir = dz / (d || 1);
+        }
+        cell.load = Math.max(cell.load, 0.86 * (1 - smoothstep(d, 0.1, 0.51)));
+        cell.set = Math.max(cell.set, 0.43 * (1 - smoothstep(d, 0.05, 0.18)));
+      }
+    }
+  }
   for (const [k, cell] of cells) {
     // Don't let the trailing edge release the root while the bent part
     // of the stalk is still pinned underneath the car.
     if (cell.tilt > 0.2 && cell.load < cell.tilt) {
-      const dx = cell.x + cell.xDir * 0.54 * cell.tilt - x;
-      const dz = cell.z + cell.zDir * 0.54 * cell.tilt - z;
+      const dx = cell.x + cell.xDir * 0.54 * cell.tilt - carX;
+      const dz = cell.z + cell.zDir * 0.54 * cell.tilt - carZ;
       const side = Math.max(0, Math.abs(dx * c - dz * s) - 0.30);
       const end = Math.max(0, Math.abs(dx * s + dz * c) - 1.16);
       const hold = 0.96 * (1 - smoothstep(Math.sqrt(side * side + end * end), 0.24, 0.49));
@@ -93,8 +120,9 @@ function writeField() {
   }
 }
 
-export function brushPlants(car, dt) {
-  const { x, z } = car.position;
+export function brushPlants(car, dt, walker = null) {
+  const { x, z } = walker ?? car.position;
+  const parked = walker ? car.position : null;
   const yaw = car.rotation.y;
   const dx = x - center.x, dz = z - center.y;
   const turn = Math.atan2(Math.sin(yaw - lastYaw), Math.cos(yaw - lastYaw));
@@ -103,7 +131,7 @@ export function brushPlants(car, dt) {
   if (cut) {
     cells.clear();
     data.fill(0);
-    step(x, z, yaw, car.wheelOffset, 0);
+    step(x, z, yaw, car.wheelOffset, 0, parked);
     settling = 0;
   } else {
     if (moved < 1e-6 && (!dt || settling <= 0)) return settling > 0;
@@ -112,7 +140,7 @@ export function brushPlants(car, dt) {
     const n = Math.max(1, Math.ceil(dt * 120));
     for (let i = 1; i <= n; i++) {
       const t = i / n;
-      step(center.x + dx * t, center.y + dz * t, lastYaw + turn * t, car.wheelOffset, dt / n);
+      step(center.x + dx * t, center.y + dz * t, lastYaw + turn * t, car.wheelOffset, dt / n, parked);
     }
   }
   writeField();

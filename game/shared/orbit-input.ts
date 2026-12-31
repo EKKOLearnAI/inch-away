@@ -29,6 +29,7 @@ export function bindOrbit(el, state, pointers, queue) {
     };
   }
   el.onpointerdown = (e) => {
+    if (document.body.classList.contains('immersive')) return;
     if (e.button !== 0 || pointers.size === 2) return;
     el.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -51,6 +52,16 @@ export function bindOrbit(el, state, pointers, queue) {
     }
     queue();
   };
+  document.addEventListener('pointerlockchange', () => pointers.clear());
+  el.addEventListener('mousemove', (e: MouseEvent) => {
+    if (document.pointerLockElement !== el) return;
+    state.spin -= e.movementX * TAU / innerWidth;
+    state.lift = pitch(travel(state.lift) + e.movementY / innerHeight);
+    queue();
+  });
+  el.addEventListener('contextmenu', (e: MouseEvent) => {
+    if (document.pointerLockElement === el) e.preventDefault();
+  });
   el.onpointerup =
     el.onpointercancel =
     el.onlostpointercapture =
@@ -59,6 +70,7 @@ export function bindOrbit(el, state, pointers, queue) {
         begin();
       };
   el.onwheel = (e) => {
+    if (document.body.classList.contains('immersive') && document.pointerLockElement !== el) return;
     e.preventDefault();
     state.zoom = clamp(
       state.zoom * Math.exp(e.deltaY * (e.deltaMode === 1 ? 0.033 : e.ctrlKey ? 0.009 : 0.001)),

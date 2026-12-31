@@ -22,13 +22,14 @@ export function nacre(grain) {
     Object.assign(shader.uniforms, {
       shellGrain: { value: grain },
       solarDir: skyUniforms.solarDir,
+      directSun: skyUniforms.directSun,
       atmosphere: skyUniforms.atmosphere,
     });
     shader.vertexShader =
       'varying vec3 layer;\n' +
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nlayer=position;');
     shader.fragmentShader =
-      'uniform sampler2D shellGrain; uniform vec3 solarDir; uniform vec4 atmosphere; varying vec3 layer;\n' +
+      'uniform sampler2D shellGrain; uniform vec3 solarDir; uniform float directSun; uniform vec4 atmosphere; varying vec3 layer;\n' +
       shader.fragmentShader.replace(
         '#include <opaque_fragment>',
         `
@@ -47,7 +48,7 @@ export function nacre(grain) {
       float sky=smoothstep(-.15,.42,R.y+.085*scale.x);
       float band=1.-smoothstep(.01,.19,abs(R.y+.16*R.x-.239-.092*scale.a));
       float sparkle=pow(max(0.,dot(R,normalize(vec3(-.58,.69,.44)))),54.);
-      float sun=pow(max(0.,dot(R,solarDir)),128.);
+      float sun=pow(max(0.,dot(R,solarDir)),128.)*directSun;
       vec3 reflected=mix(vec3(.98,.514,.268),vec3(.21,.57,.95),sky);
       float polished=.35+.33*edge+.55*plates;
       float glint=(.067*band+.26*pow(band,12.))*(.32+.68*scale.a);

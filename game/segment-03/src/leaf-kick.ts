@@ -32,13 +32,18 @@ export function looseLeaves() {
   }
   function update(car, ride, dt) {
     if (!previous && !moved.size && (!ride || ride.z >= -1240)) return;
-    if (!ride || !previous || Math.hypot(previous.x - ride.x, previous.z - ride.z) > 1) {
+    // Dismounting changes the observer, not the location of the parked
+    // vehicle. Only a real cut should restore the original leaf positions.
+    if (!ride || !previous || Math.hypot(previous.x - car.position.x, previous.z - car.position.z) > 1) {
       for (const l of moved) place(l, l.x, l.y, l.z, 0, 0);
       moved.clear();
       flying.clear();
-    } else if (dt && Math.abs(ride.speed) > 0.36 && ride.z < -1246) {
-      for (const [i, w] of car.contacts.entries()) {
-        const a = previous.contacts[i],
+    } else if (dt && ride.z < -1246 && (ride.step || (!('stride' in ride) && Math.abs(ride.speed) > 0.36))) {
+      const boot = ride.step;
+      for (const [i, w] of (boot ? [boot] : car.contacts).entries()) {
+        const a = boot
+          ? { x: w.x + Math.sin(w.yaw) * 0.23, z: w.z + Math.cos(w.yaw) * 0.23 }
+          : previous.contacts[i],
           dx = w.x - a.x,
           dz = w.z - a.z;
         const length = Math.hypot(dx, dz);
@@ -51,9 +56,10 @@ export function looseLeaves() {
               Math.min(1, ((leaf.x - a.x) * dx + (leaf.z - a.z) * dz) / (length * length)),
             );
             if (Math.hypot(leaf.x - a.x - dx * t, leaf.z - a.z - dz * t) > 0.195) continue;
-            const push = Math.min(1, length / dt / 4.6);
-            leaf.vx = push * (w.side * Math.cos(ride.yaw) * 1.48 - (dx / length) * 0.64);
-            leaf.vz = push * (-w.side * Math.sin(ride.yaw) * 1.48 - (dz / length) * 0.64);
+            const push = boot ? Math.min(0.56, boot.speed * 0.43) : Math.min(1, length / dt / 4.6);
+            const forward = boot ? 1.36 : -0.64;
+            leaf.vx = push * (w.side * Math.cos(ride.yaw) * 1.48 + (dx / length) * forward);
+            leaf.vz = push * (-w.side * Math.sin(ride.yaw) * 1.48 + (dz / length) * forward);
             leaf.lift = (1.6 + 0.83 * leaf.w) * Math.sqrt(push);
             leaf.age = 0;
             flying.add(leaf);
@@ -76,8 +82,8 @@ export function looseLeaves() {
     }
     if (ride && ride.z < -1240) {
       previous ??= { contacts: car.contacts.map(() => ({})) };
-      previous.x = ride.x;
-      previous.z = ride.z;
+      previous.x = car.position.x;
+      previous.z = car.position.z;
       car.contacts.forEach(({ x, z }, i) => Object.assign(previous.contacts[i], { x, z }));
     } else previous = null;
     for (const mesh of dirty) mesh.instanceMatrix.needsUpdate = true;

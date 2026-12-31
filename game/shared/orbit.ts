@@ -250,7 +250,7 @@ export function placeCamera(camera, car, view, obstacles, surface, shot, dt = 0)
   const compensate = clamp(natural / focus, 1, 3);
   camera.position.copy(origin).add(offset);
 
-  const post = framePost(center, ride ?? { z: car.position.z, follow: yaw ?? 0 }, 1 - follow, portrait);
+  const post = view.walker ? 0 : framePost(center, ride ?? { z: car.position.z, follow: yaw ?? 0 }, 1 - follow, portrait);
   const target = center.sub(origin).applyAxisAngle(up, bearing);
   target.multiplyScalar(follow * fraction * smooth(0.49, 1, zoom));
   camera.lookAt(target.add(origin));

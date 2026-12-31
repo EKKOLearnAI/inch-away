@@ -63,7 +63,7 @@ export function controls(el, compose, capture, obstacles) {
     compose(state);
   }
   const held = (action, ...codes) => [...presses.values()].includes(action) || codes.some((c) => keys.has(c));
-  function tick(dt) {
+  function tick(dt, elapsed) {
     const r = state.ride;
     const gas = held('gas', 'KeyW', 'ArrowUp'),
       reverse = held('reverse', 'KeyS', 'ArrowDown');
@@ -95,7 +95,7 @@ export function controls(el, compose, capture, obstacles) {
       r.speed ||
       r.yaw !== r.follow ||
       level !== r.elevation;
-    const rate = compose(state, dt);
+    const rate = compose(state, dt, elapsed);
     return running || pointers.size ? motionFps : rate;
   }
   next.onclick = () => {

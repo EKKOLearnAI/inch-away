@@ -125,7 +125,7 @@ export function beachGlass(grain) {
        body*=.66+.4*field.a;
        body+=pow(rainbow,vec3(1.46))*(.104+.69*film)*(.19+rim+film*.64);
        body=mix(body,cloud,.034+.25*rim);
-       float sun=pow(max(dot(solarDir,r),0.),127.);
+       float sun=pow(max(dot(solarDir,r),0.),127.)*directSun;
        float sparkle=pow(max(dot(normalize(vec3(-.48,.71,.43)),r),0.),87.);
        float internal=pow(1.-abs(sin(phase*1.43+field.b*5.)),6.)*smoothstep(.24,.66,-r.y);
        vec3 shine=(sun*5.+sparkle*2.9+internal*.77)*vec3(1.2,1.07,.92);

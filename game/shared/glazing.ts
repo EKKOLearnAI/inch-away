@@ -4,12 +4,13 @@ import { skyShader, skyUniforms } from './sky.ts';
 // The lighting HDR belongs to the episode. The windows and mirrors need
 // the actual view from the car instead, including the local horizon.
 export interface GlazingOptions {
+  cabin?: boolean;
   handheld?: boolean;
   landscapeLayer?: number;
   openness?: (s: number) => number;
 }
 
-export function glazing(scene: T.Scene, car: T.Group, { handheld, landscapeLayer, openness }: GlazingOptions) {
+export function glazing(scene: T.Scene, car: T.Group, { handheld, landscapeLayer, openness, cabin }: GlazingOptions) {
   const cube = new T.WebGLCubeRenderTarget(handheld ? 80 : 128, {
     minFilter: T.LinearFilter,
     generateMipmaps: false,
@@ -17,6 +18,7 @@ export function glazing(scene: T.Scene, car: T.Group, { handheld, landscapeLayer
   const probe = new T.CubeCamera(0.12, 800, cube);
   const material = new T.ShaderMaterial({
     name: 'Vehicle glazing',
+    defines: cabin ? { OPEN_CABIN: 1 } : {},
     side: T.DoubleSide,
     uniforms: {
       surroundings: { value: cube.texture },
@@ -25,7 +27,9 @@ export function glazing(scene: T.Scene, car: T.Group, { handheld, landscapeLayer
     },
     vertexShader: `
       varying vec3 eye, surfaceNormal, panel;
+      varying float inside;
       void main() {
+        inside = float(length(modelViewMatrix[3].xyz)<1.1);
         vec4 p=modelViewMatrix*vec4(position,1.);
         panel=position;
         eye=-p.xyz;
@@ -34,6 +38,7 @@ export function glazing(scene: T.Scene, car: T.Group, { handheld, landscapeLayer
       }`,
     fragmentShader: `
       varying vec3 eye, surfaceNormal, panel;
+      varying float inside;
       uniform samplerCube surroundings;
       uniform float rain,rainTime;
       float bead(vec2 uv) {
@@ -67,7 +72,16 @@ export function glazing(scene: T.Scene, car: T.Group, { handheld, landscapeLayer
           float wet=bead(uv*17.2)+.53*bead(uv*32.3);
           color+=rain*wet*vec3(.17,.209,.25);
         }
-        gl_FragColor=vec4(color,1.);
+        float alpha=1.;
+        #ifdef OPEN_CABIN
+          // The chrome wing mirrors share this batch but have an opaque backing.
+          if(abs(panel.x)<.78) {
+            alpha=mix(.22,.59,grazing);
+            if(inside>.5) alpha=.045+rain*.07;
+            color*=1.65;
+          }
+        #endif
+        gl_FragColor=vec4(color,alpha);
       }`,
   });
   let elapsed = 0,

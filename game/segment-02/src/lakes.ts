@@ -153,11 +153,11 @@ const fragmentShader = `
     if(bay) fresnel*=.91;
     vec3 color=mix(water,reflected*vec3(.75,.94,.97),fresnel);
     color*=mix(.38,1.,occlusion)*(.75+.25*smoothstep(.0,.44,depth));
-    color+=vec3(.94,.96,.98)*.32*(1.-atmosphere.x)*pow(alignment,490.);
+    color+=vec3(.94,.96,.98)*.32*directSun*(1.-atmosphere.x)*pow(alignment,490.);
     if(bay){
       float glitter=smoothstep(.26,.51,wave.y+.32*wave.x);
       float gap=pow(max(0.,dot(ray,normalize(vec3(-.64,.195,-1.)))),57.);
-      vec3 glint=vec3(1.73,1.12,.43)*(1.-atmosphere.x);
+      vec3 glint=vec3(1.73,1.12,.43)*directSun*(1.-atmosphere.x);
       color+=glint*(.011+glitter*glitter*.96)*gap;
       color+=vec3(.02,.08,.09)*smoothstep(.49,.94,reflected.g);
     }

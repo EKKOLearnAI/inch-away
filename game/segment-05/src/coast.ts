@@ -348,7 +348,7 @@ export function shoreline(scene, car, mirror, obstacles, renderer, camera) {
     colony.update(s, time);
     beacon(time);
   }
-  function update(ride, dt) {
+  function update(ride, dt, walker = null) {
     if (!ride) {
       marks.reset();
       spray.reset();
@@ -356,9 +356,10 @@ export function shoreline(scene, car, mirror, obstacles, renderer, camera) {
     }
     time += dt;
     clock.value = time;
-    show(-ride.z);
-    flow(ride, dt);
-    spray.update(ride, dt, time, skyUniforms.windSpeed.value);
+    const subject = walker ?? ride;
+    show(-subject.z);
+    flow(ride, dt, subject);
+    spray.update(ride, dt, time, skyUniforms.windSpeed.value, walker);
     marks.update(ride);
     return true;
   }

@@ -218,7 +218,7 @@ export function wheelWash(root, car, grain) {
     }
   }
 
-  function update(ride, dt, time, windSpeed) {
+  function update(ride, dt, time, windSpeed, walker = null) {
     const wind = 0.68 + 0.32 * Math.min(2.45, windSpeed * 0.2);
     const t = time * (0.86 + 0.14 * wind);
     const travel = ride.distance - previous;
@@ -298,7 +298,27 @@ export function wheelWash(root, car, grain) {
       track.depth = depth;
     }
     ride.immersion = load / 4;
-    uniforms.washActive.value = points.some((p) => p.w > 0.006 && time - p.z < 1.08) ? 1 : 0;
+    if (walker && dt) {
+      const depth = (x, z) => Math.max(0, tideAt(x, z, t, wind) - sand(x, z));
+      walker.immersion = smooth(0.003, 0.16, depth(walker.x, walker.z));
+      const step = walker.step;
+      if (step) {
+        step.depth = depth(step.x, step.z);
+        if (step.depth > 0.003) {
+          const force = (0.31 + 0.69 * smooth(0, 0.093, step.depth)) * Math.min(1, 0.5 + 0.51 * step.speed);
+          const ripple = impacts[impactIndex];
+          impactIndex = (impactIndex + 1) % impacts.length;
+          ripple.set(step.x, step.z, time, -force);
+          const c = Math.cos(step.yaw), s = Math.sin(step.yaw);
+          const y = tideAt(step.x, step.z, t, wind);
+          for (const side of [-1, 1]) {
+            emit(ripple, vec(side * c, -side * s, y), -s, -c, step.speed, force * 0.53, 0);
+          }
+        }
+      }
+    }
+    uniforms.washActive.value = Number(points.some((p) => p.w > 0.006 && time - p.z < 1.08)
+      || impacts.some((p) => p.w && time - p.z < (p.w < 0 ? 0.91 : 0.34)));
     fans.draw(dt);
     let count = 0;
     for (const d of drops) {

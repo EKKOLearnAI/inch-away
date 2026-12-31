@@ -147,10 +147,33 @@ export function wheelSpray(scene, car, pack, height) {
       p.life = p.duration = fine ? rand(0.28, 0.58) : rand(0.32, 0.6);
     }
   }
-  function update(ride, dt, fresh) {
+  function scatter(step, fresh) {
+    const depth = Math.max(snowCover(step.x, step.z), fresh * 0.48);
+    if (!depth) return;
+    const bite = depth * (1 - 0.8 * pack.sample(step.x, step.z)[0]);
+    const y = floor(step.x, step.z);
+    for (let i = 0; i < 16 * bite; i++) {
+      const p = cloud.spawn();
+      const angle = step.yaw + rand(-2.3, 2.3);
+      const x = -Math.sin(angle), z = -Math.cos(angle);
+      const speed = rand(0.28, 0.93) * Math.sqrt(bite);
+      p.x = step.x + x * 0.083;
+      p.y = y + 0.026;
+      p.z = step.z + z * 0.083;
+      p.vx = x * speed;
+      p.vy = rand(0.54, 1.44) * Math.sqrt(bite);
+      p.vz = z * speed;
+      p.fine = i % 3 === 0;
+      p.size = p.fine ? rand(0.027, 0.054) : rand(0.005, 0.015);
+      p.spin = rand(0, 6.28);
+      p.life = p.duration = rand(0.24, 0.48);
+    }
+  }
+  function update(ride, dt, fresh, step = null) {
     if (!ride || Math.hypot(last[0].x - car.contacts[0].x, last[0].z - car.contacts[0].z) > 1) reset();
     if (!ride) return;
     for (const [i, w] of car.contacts.entries()) emit(w, last[i], ride, dt, fresh);
+    if (step) scatter(step, fresh);
     cloud.fall(dt, floor);
   }
   return { update, reset };

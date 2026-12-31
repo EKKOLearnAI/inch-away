@@ -6,7 +6,12 @@ export function sceneFps(active: boolean, animated: boolean) {
   return animated ? motionFps : active ? 30 : 0;
 }
 
-export function drivingFrames(tick: (dt: number) => number, capture: boolean, paused: () => boolean = () => false) {
+export function drivingFrames(
+  tick: (dt: number, elapsed: number) => number,
+  capture: boolean,
+  paused: () => boolean = () => false,
+  runUnfocused: () => boolean = () => false,
+) {
   let frame = 0,
     last = 0,
     next = 0,
@@ -18,19 +23,25 @@ export function drivingFrames(tick: (dt: number) => number, capture: boolean, pa
     frame = 0;
     rate = 0;
   }
+  function suspended() {
+    return document.hidden || (__APP_SHELL__ && !window.inchAway.active) || paused() || (away && !runUnfocused());
+  }
   function queue() {
-    if (__APP_SHELL__ && !window.inchAway.active) return;
-    if (away || document.hidden || paused()) return;
+    if (suspended()) return;
     if (!frame) last = performance.now();
     if (!frame || rate < motionFps) next = last;
     if (!frame) frame = requestAnimationFrame(draw);
   }
   function draw(time: number) {
-    if (away || document.hidden || paused()) return stop();
+    if (suspended()) return stop();
     if (time + 1 >= next) {
-      const dt = Math.max(0.001, Math.min((time - last) / 1000, 0.065));
+      // Physics caps its step after a stall. The solar clock needs the full
+      // foreground interval, including when only the sun is moving.
+      const elapsed = Math.max(0, (time - last) / 1000);
+      const dt = Math.max(0.001, Math.min(elapsed, 0.065));
       last = time;
-      const fps = tick(dt);
+      const requested = tick(dt, elapsed);
+      const fps = away ? Math.min(30, requested) : requested;
       if (!fps) return stop();
       const interval = 1000 / fps;
       // Carry fractional refresh time across callbacks (e.g. 144 Hz), but
@@ -44,7 +55,7 @@ export function drivingFrames(tick: (dt: number) => number, capture: boolean, pa
   if (!capture) addEventListener('weatherchange', queue);
   addEventListener('blur', () => {
     away = true;
-    stop();
+    if (suspended()) stop();
   });
   addEventListener('focus', () => {
     away = false;

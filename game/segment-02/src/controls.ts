@@ -1,3 +1,6 @@
+import type { Walker } from '../../journey/walking.ts';
+import { bindImmersive } from '../../journey/immersive.ts';
+import type { TravelerChoice } from '../../journey/seating.ts';
 import { destination } from '../../segment-03/src/route.ts';
 import { drivingFrames, motionFps } from '../../shared/frames.ts';
 import { audioSystem } from './sound.ts';
@@ -75,26 +78,48 @@ export function controls(el, compose, capture, obstacles, route) {
   }
   const ride = departure(loadStartPose());
   const sound = audioSystem(ride);
-  const state = { spin: 0, lift: 0, zoom: 1, ride };
+  const state = { spin: 0, lift: 0, zoom: 1, ride, walker: null as Walker | null, cockpit: false,
+    driver: 'original' as TravelerChoice };
   const keys = new Set(),
     presses = new Map(),
     pointers = new Map();
   let tipTimer;
-  const { queue, stop } = drivingFrames(tick, capture, () => menu?.open);
+  const { queue, stop } = drivingFrames(tick, capture, () => menu?.open, () => !!cruise?.active);
+  const walking = route?.walkControls?.(state, route, queue, clearInput, hint);
+  const cruise = walking?.cruise;
+  if (walking) bindImmersive(el, hint);
 
-  function hint(text) {
+  function hint(text, duration = 4200, kind?: 'obstacle') {
+    if (!kind && document.body.classList.contains('immersive')) return () => {};
     clearTimeout(tipTimer);
+    notice.toggleAttribute('data-obstacle', kind === 'obstacle');
     notice.textContent = text;
     notice.style.opacity = 1;
-    tipTimer = setTimeout(() => (notice.style.opacity = 0), 4200);
+    const hide = () => (notice.style.opacity = 0);
+    if (duration) tipTimer = setTimeout(hide, duration);
+    return (delay = 0) => {
+      if (notice.textContent !== text) return;
+      clearTimeout(tipTimer);
+      if (delay) tipTimer = setTimeout(hide, delay);
+      else hide();
+    };
   }
   function clearInput() {
+    walking?.release();
+    if (state.walker) {
+      state.walker.speed = state.walker.stride = state.walker.haste = state.walker.run = 0;
+      state.walker.step = null;
+    }
+    clearHeldControls();
+  }
+  function clearHeldControls() {
     keys.clear();
     pointers.clear();
     presses.clear();
     document.querySelectorAll('.held').forEach((b) => b.classList.remove('held'));
   }
   function centerWheel() {
+    cruise?.cancel();
     ride.steer = 0;
     queue();
   }
@@ -122,7 +147,7 @@ export function controls(el, compose, capture, obstacles, route) {
       stop();
       clearInput();
       ride.speed = 0;
-      sound(false);
+      sound(false, state.walker);
     }
     function select(pose, usePreview = false) {
       clearTimeout(tipTimer);
@@ -130,6 +155,7 @@ export function controls(el, compose, capture, obstacles, route) {
       next.hidden = true;
       savedPose = undefined;
       preview = usePreview;
+      walking?.reset();
       // The audio graph and the renderer follow the original vehicle.
       Object.assign(ride, departure(pose));
       route.resetSurface();
@@ -154,15 +180,31 @@ export function controls(el, compose, capture, obstacles, route) {
     });
   }
 
-  function tick(dt) {
+  function tick(dt, elapsed) {
     const r = state.ride;
     const gas = held('gas', 'KeyW', 'ArrowUp'),
       reverse = held('reverse', 'KeyS', 'ArrowDown');
     const turn = Number(held('left', 'KeyA', 'ArrowLeft')) - Number(held('right', 'KeyD', 'ArrowRight'));
     const brake = keys.has('Space');
+    if (state.walker) {
+      const moving = walking.tick(dt, brake ? 0 : -turn, brake ? 0 : Number(gas) - Number(reverse),
+        held('hurry', 'ShiftLeft', 'ShiftRight'));
+      const rate = compose(state, dt, elapsed);
+      sound(false, state.walker);
+      return moving || pointers.size ? motionFps : rate;
+    }
     const wasBlocked = r.blocked;
     const previousZ = r.z;
-    if (advance(r, dt, { gas, reverse, turn, brake }, nearby(r.z))) {
+    if (cruise?.active && (turn || brake || reverse)) cruise.cancel();
+    const input = cruise?.active ? route.cruiseInput(r, route.lane) : { gas, reverse, turn, brake };
+    const hit = advance(r, dt, input, nearby(r.z));
+    if (cruise?.active && r.blocked) {
+      cruise.cancel();
+      hint('巡航已停止 · 前方是' + r.blocked, 4200, 'obstacle');
+    } else if (cruise?.active && input.brake && !r.speed) {
+      cruise.cancel();
+      hint('抵达' + itinerary.last.to + ' · 巡航结束');
+    } else if (hit) {
       if (r.blocked === '路段终点' && r.z < r.limit + 0.001) {
         hint(
           !stationPreview
@@ -171,7 +213,7 @@ export function controls(el, compose, capture, obstacles, route) {
               ? '已抵达' + destination
               : '沿山脊向右上坡 · 点击前往风雪垭口',
         );
-      } else hint('遇到' + r.blocked + (reverse ? '，向前驶离' : '，请倒车驶离'));
+      } else hint('遇到' + r.blocked + (reverse ? '，向前驶离' : '，请倒车驶离'), 4200, 'obstacle');
     }
     if (route && previousZ > startZ && r.z <= startZ && Math.abs(r.x - episode1Handoff.x) < 3.6) {
       try {
@@ -186,20 +228,20 @@ export function controls(el, compose, capture, obstacles, route) {
         savedPose = { x: r.x, z: r.z, yaw: r.yaw };
       }
     } else next.hidden = true;
-    if ((turn || wasBlocked) && !r.blocked) notice.style.opacity = 0;
+    if (!r.blocked && (turn || (wasBlocked && (gas || reverse)))) notice.style.opacity = 0;
     indicate(r);
-    sound(!brake && !r.blocked && gas !== reverse);
+    sound(!input.brake && !r.blocked && input.gas !== input.reverse);
     const level = surface(r.x, r.z);
     r.elevation += (level - r.elevation) * (1 - Math.exp(-dt * 5.2));
     if (Math.abs(r.elevation - level) < 0.0004) r.elevation = level;
     const running =
-      (!r.blocked && (gas || reverse)) ||
+      cruise?.active || (!r.blocked && (gas || reverse)) ||
       turn ||
       r.steer ||
       r.speed ||
       r.yaw !== r.follow ||
       level !== r.elevation;
-    const rate = compose(state, dt);
+    const rate = compose(state, dt, elapsed);
     return running || pointers.size ? motionFps : rate;
   }
 
@@ -218,6 +260,7 @@ export function controls(el, compose, capture, obstacles, route) {
   for (const b of document.querySelectorAll<HTMLElement>('[data-action]')) {
     b.onpointerdown = (e) => {
       e.preventDefault();
+      cruise?.cancel();
       b.setPointerCapture(e.pointerId);
       presses.set(e.pointerId, b.dataset.action);
       b.classList.add('held');
@@ -242,40 +285,46 @@ export function controls(el, compose, capture, obstacles, route) {
     if (menu?.open) return;
     if (code === 'Space' || code.startsWith('Arrow')) e.preventDefault();
     if (e.repeat) return;
+    if (code === 'KeyP' && cruise) return cruise.toggle();
+    if (code === 'KeyE' && walking) return walking.toggle();
+    if (code === 'KeyV' && walking) return walking.switchView();
+    if (code === 'KeyG' && walking) return walking.switchTraveler();
     if (code === 'KeyC') return centerWheel();
     if (code === 'KeyR') return reset();
     if (
-      !['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'Space'].includes(
+      !['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight'].includes(
         code,
       )
     )
       return;
+    if (!code.startsWith('Shift')) cruise?.cancel();
     keys.add(code);
     queue();
   });
   addEventListener('keyup', (e) => {
     if (keys.delete(e.code)) queue();
   });
+  function releaseFocus() {
+    // A second window can take focus while the road is still visible.
+    // Drop stale keys and gestures without cancelling automatic steering.
+    if (cruise?.active) return clearHeldControls();
+    clearInput();
+    ride.speed = 0;
+    ride.steer = 0;
+    indicate(ride);
+    sound(false, state.walker);
+  }
   if (__APP_SHELL__) {
     window.inchAway.onActivity((active) => {
       if (active) {
         if (!capture) queue();
-        return;
+      } else {
+        stop();
+        releaseFocus();
       }
-      stop();
-      clearInput();
-      ride.speed = 0;
-      ride.steer = 0;
-      indicate(ride);
-      sound(false);
     });
   }
-  addEventListener('blur', () => {
-    clearInput();
-    ride.speed = 0;
-    ride.steer = 0;
-    sound(false);
-  });
+  addEventListener('blur', releaseFocus);
   $('#hud').hidden = capture;
   indicate(ride);
   if (!capture) queue();

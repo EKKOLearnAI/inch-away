@@ -45,6 +45,8 @@ function sample(parts) {
       const textured = geometry.attributes.uv;
       const material = new T.MeshStandardMaterial({
         color: tint,
+        transparent: glass && finish.transparent,
+        opacity: glass && finish.transparent ? 0.28 : 1,
         side: T.DoubleSide,
         vertexColors: Boolean(geometry.attributes.color),
         map: textured ? texture(finish.map) : null,

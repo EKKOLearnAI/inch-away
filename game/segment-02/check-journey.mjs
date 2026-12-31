@@ -6,6 +6,7 @@ import { startZ, handoff } from './src/route.ts';
 import { exitZ as forestExit } from '../segment-01/src/route.ts';
 import { createItinerary, itinerary, segments } from '../journey/segments.ts';
 import { localPoint, crossGate } from '../journey/passage.ts';
+import { solarPosition } from '../shared/solar.ts';
 
 assert.equal(forestExit, startZ);
 const meadow = itinerary.list[1].start;
@@ -368,7 +369,9 @@ try {
     const checkSky = async (id) => {
       const sky = await page.evaluate(() => weather.settings);
       assert.equal(sky.preset, id === '03' ? 'snow' : 'fair');
-      if (id === '03') assert.deepEqual([sky.cover, sky.haze, sky.elevation, sky.azimuth], [37, 18, 7, 122]);
+      const { elevation, azimuth } = solarPosition(sky);
+      assert.ok(sky.timeScale === 24 && Math.abs(elevation - sky.elevation) < 1e-6 && Math.abs(azimuth - sky.azimuth) < 1e-6);
+      if (id === '03') assert.deepEqual([sky.cover, sky.haze], [37, 18]);
       else assert.equal(sky.haze, id === '04' ? 40 : 0);
     };
     for (const { forward } of itinerary.links) {
