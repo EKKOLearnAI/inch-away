@@ -19,11 +19,31 @@ async function accelerate(page, mobile) {
 async function checkWalking(page, mobile) {
   const change = () => mobile ? page.tap('#travel-mode') : page.keyboard.press('e');
   const switchView = () => mobile ? page.tap('#car-view') : page.keyboard.press('v');
+  const swap = () => mobile ? page.tap('#switch-traveler') : page.keyboard.press('g');
   const seats = () => page.evaluate(() => {
     const seated = journey.car.children.filter((o) => o.visible && o.userData.modelId?.endsWith('traveler'));
     return seated.sort((a, b) => a.position.x - b.position.x).map((o) => o.userData.modelId);
   });
   assert.deepEqual(await seats(), ['traveler', 'braided-traveler']);
+  await page.evaluate(() => {
+    const crew = (root) => root.children.filter((o) => o.userData.modelId?.endsWith('traveler'));
+    const cabin = crew(journey.car), outside = crew(journey.scene);
+    window.occupied = { missing: 0, both: 0, sliding: 0, returning: 0 };
+    function check() {
+      const inside = cabin.filter((o) => o.visible);
+      const people = [...inside, ...outside.filter((o) => o.visible)];
+      const { occupied, journey: { state } } = window;
+      if (inside.length === 0 || people.length !== 2 || people[0].userData.modelId === people[1].userData.modelId)
+        occupied.missing++;
+      if (state.walker?.change?.kind === 'return') occupied.returning++;
+      if (state.walker?.change?.kind === 'swap') {
+        if (inside.length === 2) occupied.both++;
+        if (inside.length === 1 && Math.abs(inside[0].position.x) < 0.16) occupied.sliding++;
+      }
+      window.crewFrame = requestAnimationFrame(check);
+    }
+    check();
+  });
   await switchView();
   await page.waitForFunction(() => journey.state.cockpit && journey.camera.position.distanceTo(journey.car.position) < 1.1);
   assert.ok(await page.evaluate(() => journey.car.getObjectByName('左麻花辫').parent.visible));
@@ -41,6 +61,8 @@ async function checkWalking(page, mobile) {
       child.position.y > state.walker.elevation + 0.1 && !state.walker.step;
   });
   await airborne();
+  assert.ok(await page.locator('#switch-traveler').isDisabled());
+  await page.keyboard.press('g');
   assert.equal(await page.evaluate(() => journey.state.driver), 'original');
   assert.deepEqual(await seats(), ['traveler']);
   await page.keyboard.press('e');
@@ -48,6 +70,20 @@ async function checkWalking(page, mobile) {
   assert.ok(await page.evaluate(() => !journey.state.cockpit && journey.scene.getObjectByName('麻花辫女孩').scale.x === 1));
   const start = await page.evaluate(() => ({ ...journey.state.walker }));
   assert.ok(start.x > parked.x);
+  await swap();
+  await page.waitForFunction(() => journey.state.walker?.change?.kind === 'return');
+  await page.keyboard.press('g');
+  await page.keyboard.press('e');
+  await page.waitForFunction(() => journey.state.driver === 'girl' && !journey.state.walker?.change &&
+    journey.scene.getObjectByName('背包小旅人').visible);
+  assert.deepEqual(await seats(), ['braided-traveler']);
+  await swap();
+  await page.waitForFunction(() => journey.state.driver === 'original' && !journey.state.walker?.change &&
+    journey.scene.getObjectByName('麻花辫女孩').visible);
+  assert.deepEqual(await seats(), ['traveler']);
+  const still = await page.evaluate(() => ({ ...journey.state.walker }));
+  assert.ok(still.x < parked.x);
+  assert.equal(still.stamina, start.stamina);
   const braidTilt = () => page.evaluate(() => journey.scene.getObjectByName('麻花辫女孩')
     .getObjectByName('右麻花辫').rotation.x);
   const resting = await braidTilt();
@@ -65,7 +101,7 @@ async function checkWalking(page, mobile) {
     release = () => touch('touchEnd', []);
     approachCar = async () => {
       await touch('touchStart', [point]);
-      await touch('touchMove', [{ ...point, x: point.x - b.width * 0.4 }]);
+      await touch('touchMove', [{ ...point, x: point.x + b.width * 0.4 }]);
       return release;
     };
   } else {
@@ -73,8 +109,8 @@ async function checkWalking(page, mobile) {
     await page.keyboard.down('w');
     release = async () => { await page.keyboard.up('w'); await page.keyboard.up('Shift'); };
     approachCar = async () => {
-      await page.keyboard.down('a');
-      return () => page.keyboard.up('a');
+      await page.keyboard.down('d');
+      return () => page.keyboard.up('d');
     };
   }
   // The longer running stride must actually land before checking its sound.
@@ -101,14 +137,43 @@ async function checkWalking(page, mobile) {
   assert.equal(await page.locator('#notice').innerText(), '已回到副驾');
   await page.waitForFunction(() => !journey.state.walker && !journey.scene.getObjectByName('麻花辫女孩').visible);
   assert.deepEqual(await seats(), ['traveler', 'braided-traveler']);
+  // Both are on board. Swap directly, then return the former driver to the passenger seat.
+  await swap();
+  await page.waitForFunction(() => journey.state.driver === 'girl' && !journey.state.walker?.change &&
+    journey.scene.getObjectByName('背包小旅人').visible);
+  assert.deepEqual(await seats(), ['braided-traveler']);
+  await change();
+  await page.waitForFunction(() => !journey.state.walker);
+  assert.deepEqual(await seats(), ['braided-traveler', 'traveler']);
+  const occupied = await page.evaluate(() => {
+    cancelAnimationFrame(window.crewFrame);
+    return window.occupied;
+  });
+  assert.equal(occupied.missing, 0);
+  assert.ok(occupied.returning && occupied.both && occupied.sliding);
+  await switchView();
+  await page.waitForFunction(() => journey.state.cockpit && !journey.car.getObjectByName('左麻花辫').parent.visible);
+  await switchView();
   assert.ok(await page.locator('[data-action="gas"]').isVisible());
-  console.log(mobile ? 'Touch' : 'Keyboard', 'passenger, braids, camera, movement, hints and re-entry passed');
+  console.log(mobile ? 'Touch' : 'Keyboard', 'two travelers, handoff, camera, movement, hints and re-entry passed', occupied);
 }
 
 async function checkDriverView(page) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.keyboard.press('e');
   assert.ok(await page.evaluate(() => journey.state.walker && !journey.state.walker.change));
+  const old = await page.evaluate(() => {
+    const { walker } = journey.state;
+    const x = walker.x;
+    walker.x += 5;
+    return x;
+  });
+  await page.keyboard.press('g');
+  assert.match(await page.locator('#notice').innerText(), /走到车旁再换人/);
+  assert.equal(await page.evaluate(() => journey.state.driver), 'girl');
+  await page.evaluate((x) => { journey.state.walker.x = x; }, old);
+  await page.keyboard.press('g');
+  assert.ok(await page.evaluate(() => journey.state.driver === 'original' && journey.state.walker && !journey.state.walker.change));
   await page.keyboard.press('e');
   assert.equal(await page.evaluate(() => journey.state.walker), null);
   await page.keyboard.press('v');
@@ -163,7 +228,9 @@ async function checkPage(page, url, mobile) {
     await page.keyboard.press('v');
     await page.waitForFunction(() => journey.state.cockpit && journey.state.ride.speed > 0);
     await page.keyboard.press('e');
+    await page.keyboard.press('g');
     assert.equal(await page.evaluate(() => journey.state.walker), null);
+    assert.equal(await page.evaluate(() => journey.state.driver), 'girl');
     await page.keyboard.press('v');
   }
   await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
@@ -192,6 +259,10 @@ async function checkPage(page, url, mobile) {
   await page.waitForSelector('#segments', { state: 'hidden' });
   assert.equal(new URL(page.url()).hash, '#segment-05');
   assert.equal(await page.evaluate(() => journey.state.walker), null);
+  assert.ok(await page.evaluate(() => journey.state.driver === 'girl' &&
+    localStorage.getItem('inch-away.driver') === 'girl' &&
+    journey.car.getObjectByName('麻花辫女孩（车内）').position.x < 0 &&
+    journey.car.getObjectByName('背包小旅人（车内）').position.x > 0));
   assert.ok(await page.locator('[data-action="gas"]').isVisible());
   assert.equal((await pose()).z, itinerary.byHash.get('#segment-05').start.z);
   if (!mobile) await checkDriverView(page);

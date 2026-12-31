@@ -4,6 +4,7 @@ import { vehicleState, type Obstacle } from '../game/shared/motion.ts';
 import { itinerary } from '../game/journey/segments.ts';
 import { localPoint } from '../game/journey/passage.ts';
 import { bootPose, canBoard, leaveCar, walk, type Footfall } from '../game/journey/walking.ts';
+import { companion, seating } from '../game/journey/seating.ts';
 import { brushPlants, flexible } from '../game/shared/plant-contact.ts';
 import { snowpack } from '../game/segment-03/src/snowpack.ts';
 import { MeshStandardMaterial } from 'three';
@@ -25,6 +26,26 @@ test('停稳后副驾优先从右边下车，司机从左边下车，检查两�
   assert.ok(fallback && fallback.x < 0 && canBoard(car, fallback));
   assert.equal(leaveCar({ ...flat, nearby: () => [{ ...tree, r: 5 }] }, car), null);
   assert.equal(leaveCar({ ...flat, footing: (x, z) => (x || z !== 8 ? -2 : 0) }, car), null);
+});
+
+test('副驾先回来，司机再离座，两个方向的交接都不会同时下车', () => {
+  const car = park();
+  const landing = leaveCar(flat, car, 'driver');
+  assert.ok(landing);
+  for (const driver of ['original', 'girl'] as const) {
+    const passenger = companion(driver);
+    assert.equal(seating(driver).outside, null);
+    assert.equal(seating(driver, landing).outside, passenger);
+    for (let i = 0; i <= 100; i++) {
+      const progress = i / 100;
+      const boarding = seating(driver, { ...landing, change: { kind: 'return', progress, landing } });
+      assert.equal(boarding.outside, i < 100 ? passenger : null);
+      const swap = seating(driver, { ...landing, change: { kind: 'swap', progress } });
+      assert.equal(swap.outside, i > 23 ? driver : null);
+      assert.ok(swap.flight >= 0 && swap.flight <= 1);
+    }
+    assert.equal(seating(passenger, landing).outside, driver);
+  }
 });
 
 test('步行绕开车身、障碍物和断崖，移动后仍能原路上车', () => {

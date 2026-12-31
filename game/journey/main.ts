@@ -5,7 +5,7 @@ import { modelLibrary } from '../model-library/panel.ts';
 import { scarfWind } from '../model-library/models/traveler.ts';
 import { travelers } from './travelers.ts';
 import { seating, type TravelerChoice } from './seating.ts';
-import { cockpit, driverView } from './cockpit.ts';
+import { cockpit, driverView, exchangeView } from './cockpit.ts';
 import { walkControls } from './walk-controls.ts';
 import { cameraHandoff, poseTraveler, walkingCamera } from './on-foot.ts';
 import { footprints } from './footprints.ts';
@@ -284,10 +284,11 @@ async function init() {
     car.updateSnow();
     snow.update(ride, dt, walker);
     const inside = !!view.cockpit;
+    const exchanging = walker?.change?.kind === 'return' || walker?.change?.kind === 'swap';
     const walking = !!walker && walker.change?.kind !== 'board';
-    handoff.begin(walking, inside || camera.userData.inside ? 0 : dt);
+    handoff.begin(walking, exchanging || inside || camera.userData.inside ? 0 : dt);
     camera.userData.inside = inside;
-    const depth = inside
+    const depth = exchanging ? exchangeView(camera, car, walker) : inside
       ? driverView(camera, car, view)
       : walking
         ? walkingCamera(camera, hikers[seats.passenger].root, view, nearby(z), route, dt)

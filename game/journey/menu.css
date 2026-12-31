@@ -29,7 +29,7 @@
   padding: 1px 5px;
 }
 #travel-actions button:active, #travel-actions .brisk { background: #475050; }
-#travel-mode:disabled { opacity: .65; cursor: default; }
+#travel-actions button:disabled { opacity: .65; cursor: default; }
 #travel-actions [data-action="hurry"] { height: 51px; padding-bottom: 6px; }
 #travel-actions [data-action="hurry"]::before, #travel-actions i {
   content: "";
@@ -45,7 +45,18 @@
 #travel-actions .resting i { background: #fc9169; }
 @media (pointer:coarse), (max-width: 620px) { #travel-actions kbd { display: none; } }
 #walk-stick, .walking .controls, .walking #car-view, #hud:not(.walking) [data-action="hurry"] { display: none; }
-.walking #travel-actions { bottom: max(5vh, env(safe-area-inset-bottom)); flex-direction: column; align-items: end; }
+.walking #travel-actions {
+  bottom: max(5vh, env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-items: end;
+}
+.walking #travel-actions [data-action="hurry"] { grid-column: 1 / -1; }
+.exchanging #walk-stick, .exchanging #travel-actions { visibility: hidden; }
+@media(max-width: 360px) {
+  #travel-actions { gap: 5px; }
+  #travel-actions button { padding-inline: 10px; gap: 5px; }
+}
 .walking #walk-stick {
   display: grid;
   place-items: center;
@@ -68,8 +79,19 @@
   box-shadow: inset 0 -3px 0 #ae69275c, 0 3px 10px #0f1b245c;
   border-radius: 50%;
 }
-@media(max-width: 700px), (pointer:coarse) {
+@media(max-width: 1000px), (pointer:coarse) {
   #hud #notice { bottom: calc(max(5vh, env(safe-area-inset-bottom)) + 137px); }
+}
+/* On wide screens the gap between the stick and run button is clear.
+   Keeping the notice there leaves the traveler's face visible in landscape. */
+@media(min-width: 520px) {
+  #hud.walking #notice { bottom: max(2vh, env(safe-area-inset-bottom)); }
+}
+@media(max-height: 520px) {
+  #hud:not(.walking) #notice {
+    top: calc(max(var(--edge), env(safe-area-inset-top)) + 56px);
+    bottom: auto;
+  }
 }
 #choose-segment {
   position: absolute;

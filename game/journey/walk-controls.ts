@@ -1,6 +1,6 @@
 import { canBoard, leaveCar, walk, type Walker } from './walking.ts';
-import { durations } from './seating.ts';
 import type { Ride } from '../shared/motion.ts';
+import { companion, durations, type TravelerChoice } from './seating.ts';
 
 function blockedHint(reason: string, touch: boolean) {
   if (reason === '小黄车') return touch ? '小黄车挡住了路，点「上车」' : '小黄车挡住了路，按 E 上车';
@@ -14,7 +14,7 @@ function blockedHint(reason: string, touch: boolean) {
 }
 
 export function walkControls(
-  state: { ride: Ride; walker: Walker | null; spin: number; zoom: number; lift: number; cockpit: boolean },
+  state: { ride: Ride; walker: Walker | null; driver: TravelerChoice; spin: number; zoom: number; lift: number; cockpit: boolean },
   route, queue, clearInput, hint,
 ) {
   const { ride } = state;
@@ -23,6 +23,17 @@ export function walkControls(
   const touch = matchMedia('(pointer:coarse)');
   const actions = document.createElement('div');
   actions.id = 'travel-actions';
+  const driverKey = 'inch-away.driver';
+  try {
+    if (localStorage.getItem(driverKey) === 'girl') state.driver = 'girl';
+  } catch {}
+  const swap = document.createElement('button');
+  swap.id = 'switch-traveler';
+  swap.className = 'glass';
+  swap.setAttribute('aria-keyshortcuts', 'G');
+  swap.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">
+    <circle cx="8" cy="8" r="3.5"/><path d="M1.5 20v-1.2a6.5 5.2 0 0 1 13 0V20M15 5a3.5 3.5 0 0 1 0 6.7M17.5 14c3.1.6 5 2.1 5 5V20"/>
+    </svg><span>换人</span><kbd>G</kbd>`;
   const camera = document.createElement('button');
   camera.id = 'car-view';
   camera.className = 'glass';
@@ -56,7 +67,7 @@ export function walkControls(
   stick.className = 'glass';
   stick.setAttribute('aria-label', '拖动摇杆行走');
   stick.innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="m45 12 5-5 5 5M45 88l5 5 5-5M12 45l-5 5 5 5M88 45l5 5-5 5"/></svg><i></i>';
-  actions.append(camera, button, hurry);
+  actions.append(swap, camera, button, hurry);
   hud.append(actions, stick);
   const thumb = stick.querySelector('i');
   let pointer: number | null = null, horizontal = 0, vertical = 0;
@@ -97,7 +108,8 @@ export function walkControls(
   }
   function update() {
     const p = state.walker;
-    button.disabled = !!p?.change;
+    swap.disabled = button.disabled = !!p?.change;
+    hud.classList.toggle('exchanging', p?.change?.kind === 'return' || p?.change?.kind === 'swap');
     if (p) {
       const percent = Math.round(p.stamina * 100);
       if (meter.getAttribute('aria-valuenow') !== String(percent)) {
@@ -128,6 +140,18 @@ export function walkControls(
     update();
     queue();
   }
+  function travelerLabel() {
+    swap.title = state.driver === 'girl' ? '女孩下车，小旅人接手驾驶 (G)' : '小旅人下车，女孩接手驾驶 (G)';
+    swap.setAttribute('aria-label', '换人，' + swap.title);
+  }
+  function finishExchange() {
+    state.driver = companion(state.driver);
+    try {
+      localStorage.setItem(driverKey, state.driver);
+    } catch {}
+    travelerLabel();
+    hint(state.driver === 'girl' ? '女孩开车，小旅人下车' : '小旅人开车，女孩下车', 2100);
+  }
   function clearBlock() {
     dismissBlock?.();
     dismissBlock = undefined;
@@ -140,39 +164,60 @@ export function walkControls(
     hud.classList.remove('walking');
     update();
   }
-  function toggle() {
+  function changeSeats(exchange: boolean) {
     if (route.menu.open || state.walker?.change) return;
-    if (ride.speed) return hint('请先停车再下车');
+    if (ride.speed) return hint(exchange ? '请先停车再换人' : '请先停车再下车');
     const p = state.walker;
     if (p && !canBoard(ride, p)) {
       state.spin = towardCar(p);
       state.lift = 0;
       state.zoom = 1;
-      hint('已面向小黄车，走近后可以上车');
+      hint(exchange ? '已面向小黄车，走到车旁再换人' : '已面向小黄车，走近后可以上车');
     } else {
-      const next = p ?? leaveCar(route, ride);
+      // Reserve a safe landing before starting the return trip. If the
+      // roadside is blocked neither occupant has to disappear or teleport.
+      const next = exchange ? leaveCar(route, ride, 'driver') : p ?? leaveCar(route, ride);
       if (!next) return hint('这里没有落脚处，换个地方停车吧');
       clearInput();
       ride.steer = 0;
       ride.blocked = null;
       ride.brake = false;
       state.cockpit = false;
-      state.walker = next;
-      if (!reduced.matches) next.change = { kind: p ? 'board' : 'exit', progress: 0 };
-      else if (p) reset();
+      if (exchange) {
+        if (p) {
+          next.stamina = p.stamina;
+          next.tired = p.tired;
+        }
+        if (reduced.matches) {
+          state.walker = next;
+          finishExchange();
+        } else {
+          state.walker = p ?? next;
+          state.walker.change = p ? { kind: 'return', landing: next, progress: 0 } : { kind: 'swap', progress: 0 };
+          hint('交接方向盘', 1200);
+        }
+      } else {
+        state.walker = next;
+        if (!reduced.matches) next.change = { kind: p ? 'board' : 'exit', progress: 0 };
+        else if (p) reset();
+        hint(p ? '已回到副驾' : touch.matches ? '摇杆行走 · 按住小跑' : 'WASD 行走 · 按住 Shift 小跑');
+      }
       state.spin = state.lift = 0;
       state.zoom = 1;
       hud.classList.toggle('walking', !!state.walker);
-      hint(p ? '已回到副驾' : touch.matches ? '摇杆行走 · 按住小跑' : 'WASD 行走 · 按住 Shift 小跑');
     }
     update();
     queue();
   }
+  const toggle = () => changeSeats(false);
+  const switchTraveler = () => changeSeats(true);
   button.onclick = toggle;
   camera.onclick = switchView;
+  swap.onclick = switchTraveler;
+  travelerLabel();
   update();
   return {
-    toggle, reset, switchView,
+    toggle, reset, switchView, switchTraveler,
     release() {
       releaseStick();
       clearBlock();
@@ -180,13 +225,24 @@ export function walkControls(
     tick(dt: number, right: number, forward: number, brisk: boolean) {
       const p = state.walker;
       if (p.change) {
-        const { kind } = p.change;
-        p.change.progress += dt / durations[kind];
-        if (p.change.progress < 1) return true;
+        const change = p.change;
+        change.progress += dt / durations[change.kind];
+        if (change.progress < 1) return true;
         p.change = null;
-        if (kind === 'board') {
+        if (change.kind === 'return') {
+          state.walker = change.landing;
+          state.walker.change = { kind: 'swap', progress: 0 };
+          return true;
+        }
+        if (change.kind === 'board') {
           clearInput();
           reset();
+          return true;
+        }
+        if (change.kind === 'swap') {
+          clearInput();
+          finishExchange();
+          update();
           return true;
         }
       }

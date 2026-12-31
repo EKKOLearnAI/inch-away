@@ -268,6 +268,7 @@ export function controls(el, compose, capture, obstacles, route) {
     if (e.repeat) return;
     if (code === 'KeyE' && walking) return walking.toggle();
     if (code === 'KeyV' && walking) return walking.switchView();
+    if (code === 'KeyG' && walking) return walking.switchTraveler();
     if (code === 'KeyC') return centerWheel();
     if (code === 'KeyR') return reset();
     if (
