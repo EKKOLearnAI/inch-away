@@ -1,10 +1,38 @@
 import { mat } from './lib.ts';
 import { skyShader, skyUniforms } from './sky.ts';
+import type { Walker } from '../journey/walking.ts';
+import { smooth, rand } from './lib.ts';
 
 export const wheelRings = 32,
   ringCount = wheelRings + 8,
   shoulder = 0.068,
   waveSpeed = 1.06;
+
+// Reuse the local puddle's spray pool and wave clock. A boot displaces
+// water once at landing rather than pushing a bow wave during the swing.
+export function puddleStep(walker: Walker, height, waterHeight, lane, width, ring, direction, drop) {
+  const depth = (x, z) => Math.abs(x - lane(z)) > width ? 0 : Math.max(0, waterHeight(x, z) - height(x, z));
+  walker.immersion = smooth(0.003, 0.13, depth(walker.x, walker.z));
+  const step = walker.step;
+  if (!step) return 0;
+  const { x, z } = step;
+  step.depth = depth(x, z);
+  if (step.depth < 0.002) return 0;
+  const force = (0.32 + 0.68 * smooth(0, 0.06, step.depth)) * Math.min(1, 0.49 + step.speed * 0.52);
+  ring.set(x, z, 0, force);
+  direction.set(0, 0, -1);
+  for (let i = 0; i < Math.round(force * 17); i++) {
+    const a = step.yaw + rand(-2.6, 2.6);
+    const dx = -Math.sin(a), dz = -Math.cos(a);
+    const speed = rand(0.4, 1.31) * force;
+    Object.assign(drop(), {
+      live: true, age: -rand(0, 0.052), r: rand(0.004, 0.011),
+      x: x + dx * 0.077, z: z + dz * 0.077, y: waterHeight(x, z) + 0.015,
+      vx: dx * speed, vz: dz * speed, vy: rand(0.55, 1.56) * force,
+    });
+  }
+  return force;
+}
 
 // film.x is the depth above the road. film.y distinguishes snowmelt from mud. film.z is downhill speed.
 export function puddleSurface(rings, wakeDirs, tyres, maps, mirror) {
@@ -61,6 +89,15 @@ export function puddleSurface(rings, wakeDirs, tyres, maps, mirror) {
         // surface. The ridge then subsides into weaker concentric ripples.
         vec2 outward=wakeDirs[i].xy;
         float surge=wakeDirs[i].z;
+        if(surge<0.){
+          float len=length(d);
+          float q=len-.079-age*.68;
+          float pulseHeight=exp(-q*q*155.)*pulse.w;
+          displacement+=.016*pulseHeight*cos(q*44.);
+          slope-=.56*pulseHeight*sin(q*44.)*d/max(.01,len);
+          crest+=pulseHeight*.73;
+          continue;
+        }
         vec2 tangent=vec2(-outward.y,outward.x);
         float span=dot(d,tangent);
         float side=dot(d,outward);

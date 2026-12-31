@@ -19,6 +19,8 @@ export interface Walker extends Pose {
   speed: number;
   stride: number;
   step?: Footfall;
+  immersion?: number;
+  wetSoles?: number;
 }
 
 interface Ground {
@@ -65,7 +67,7 @@ export function leaveCar(route: Ground, car: Ride): Walker | null {
 export function walk(route: Ground, car: Ride, p: Walker, dt: number, spin: number, right: number, forward: number) {
   const heading = car.follow + spin;
   const length = Math.hypot(right, forward);
-  const travel = Math.min(1, length) * 1.23 * dt;
+  const travel = Math.min(1, length) * 1.23 * dt * (1 - 0.31 * (p.immersion ?? 0));
   p.step = null;
   const steps = Math.ceil(travel / 0.04);
   const before = p.distance;

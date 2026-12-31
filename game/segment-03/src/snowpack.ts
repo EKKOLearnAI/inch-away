@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { section, snowStart, snowEnd } from './route.ts';
+import type { Footfall, Walker } from '../../journey/walking.ts';
 
 // Store compaction in road coordinates. Full-journey memory remains on the
 // CPU. Only the 40 units near the tyres go to the GPU, even after reversing.
@@ -168,12 +169,39 @@ export function snowpack() {
       }
     }
   }
-  function update(ride, wheels) {
-    if (!ride || -ride.z < start + 2 || -ride.z > end - 2) {
+  // Stamp the boot into the same pressure field as the tyres. Its heel and
+  // toe compress less than the car, so a step never fills a deeper rut.
+  function boot(step: Footfall) {
+    const c = Math.cos(step.yaw), sn = Math.sin(step.yaw);
+    const row = Math.floor((-step.z - start) * samplesS);
+    for (let j = row - 8; j <= row + 8; j++) {
+      const s = start + (j + 0.5) / samplesS, p = section(s);
+      const col = Math.floor(((step.x - p.x) / p.width + span / 2) * samplesX);
+      for (let i = Math.max(0, col - 8); i <= Math.min(columns - 1, col + 8); i++) {
+        const dx = p.x + ((i + 0.5) / samplesX - span / 2) * p.width - step.x;
+        const ds = s + step.z;
+        const u = Math.abs(dx * c + ds * sn), v = ds * c - dx * sn;
+        const edge = Math.hypot(Math.max(0, u - 0.036), Math.max(0, Math.abs(v) - 0.071));
+        const heel = 1 - 0.36 * (1 - smooth(0.008, 0.026, Math.abs(v + 0.038)));
+        const pressure = Math.round(182 * heel * (1 - smooth(0.021, 0.065, edge)));
+        const k = j * stride + i * 4;
+        if (pressure > pixels[k]) {
+          pixels[k] = pressure;
+          pixels[k + 2] = Math.round(pressure * smooth(0.2, 0.8, Math.cos(87 * v - u * 20)));
+        }
+        const lip = 1 - smooth(0.006, 0.036, Math.abs(edge - 0.068));
+        pixels[k + 1] = Math.max(pixels[k + 1], Math.round(lip * 87));
+      }
+    }
+    count++;
+  }
+  function update(ride, wheels, walker?: Walker, step?: Footfall) {
+    const observer = walker ?? ride;
+    if (!observer || -observer.z < start + 2 || -observer.z > end - 2) {
       last = [];
       return;
     }
-    const s = -ride.z;
+    const s = -observer.z;
     if (!pixels) {
       pixels = new Uint8Array((end - start) * samplesS * stride);
       hareTracks(pixels);
@@ -183,7 +211,11 @@ export function snowpack() {
       Math.min(end - windowLength, Math.floor((s - windowLength * 0.5) * 4) * 0.25),
     );
     let dirty = from !== origin.value;
-    for (const [i, w] of wheels.entries()) {
+    if (step && snowCover(step.x, step.z) > 0) {
+      boot(step);
+      dirty = true;
+    }
+    for (const [i, w] of (walker ? [] : wheels).entries()) {
       const a = last[i];
       const b = {
         x: w.x,
@@ -200,7 +232,7 @@ export function snowpack() {
       dirty = true;
     }
     if (dirty) {
-      brush(ride);
+      if (!walker) brush(ride);
       origin.value = from;
       const offset = (from - start) * samplesS * stride;
       Object.assign(map.image, { data: pixels.subarray(offset, offset + rows * stride) });

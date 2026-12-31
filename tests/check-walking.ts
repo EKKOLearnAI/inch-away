@@ -4,6 +4,10 @@ import { vehicleState, type Obstacle } from '../game/shared/motion.ts';
 import { itinerary } from '../game/journey/segments.ts';
 import { localPoint } from '../game/journey/passage.ts';
 import { canBoard, leaveCar, walk, type Footfall } from '../game/journey/walking.ts';
+import { brushPlants, flexible } from '../game/shared/plant-contact.ts';
+import { snowpack } from '../game/segment-03/src/snowpack.ts';
+import { MeshStandardMaterial } from 'three';
+
 const flat = { nearby: (): Obstacle[] => [], footing: () => 0 };
 const park = () => vehicleState({ x: 0, z: 8, yaw: 0 }, itinerary.last.exitZ);
 
@@ -86,4 +90,53 @@ test('落脚与步幅同步。停下和抵住车身时不会连续制造脚印',
   for (let i = 0; i < 60; i++) walk(flat, car, blocked, 1 / 60, 0, 1, 0);
   assert.equal(blocked.speed, 0);
   assert.equal(blocked.step, null);
+  const wet = { ...p, immersion: 1 };
+  walk(flat, car, wet, 0.05, 0, 0, 1);
+  walk(flat, car, p, 0.05, 0, 0, 1);
+  assert.ok(wet.speed > 0 && wet.speed < p.speed);
+});
+
+test('脚印压进同一片雪，远离车辆后仍能留下印记，回到车边不产生跨区车辙', () => {
+  const start = itinerary.list[2];
+  const z = -975, x = start.lane(z);
+  const car = vehicleState({ x, z, yaw: 0 }, itinerary.last.exitZ);
+  const pack = snowpack();
+  const wheel = { x, z, side: 1, front: false };
+  pack.update(car, [wheel]);
+  const wheelPressure = pack.sample(x, z)[0];
+  const p = leaveCar(flat, car);
+  assert.ok(p);
+  const foot: Footfall = { x, z, yaw: 0, side: -1, ground: 'snow', depth: 0, speed: 1 };
+  pack.update(car, [wheel], p, foot);
+  assert.equal(pack.sample(x, z)[0], wheelPressure);
+  const far = { x: start.lane(-1005), z: -1005 };
+  Object.assign(p, far);
+  const before = pack.rise(far.x, far.z);
+  pack.update(car, [wheel], p, { ...foot, ...far });
+  assert.ok(pack.rise(far.x, far.z) < before);
+  assert.ok(pack.sample(far.x, far.z)[0] > 0.5);
+  const n = pack.stamps;
+  pack.update(car, [wheel], p);
+  pack.update(car, [wheel]);
+  assert.equal(pack.stamps, n);
+  assert.equal(pack.sample(x, z)[0], wheelPressure);
+  pack.reset();
+  assert.equal(pack.rise(far.x, far.z), before);
+});
+
+test('旅人压弯的草会回弹，停车处的草保持受压', () => {
+  const material = flexible(new MeshStandardMaterial());
+  const shader = { uniforms: {} as Record<string, { value: { image: { data: Uint8Array } } }>, vertexShader: '' };
+  material.onBeforeCompile(shader, null);
+  const data = shader.uniforms.brushField.value.image.data;
+  const tilt = (x: number) => data[Math.floor(x * 8) * 4 + 2];
+  const car = { position: { x: 0, z: 0 }, rotation: { y: 0 }, wheelOffset: { x: 0.5, y: 0.86 } };
+  const person = { x: 2, z: 0 };
+  brushPlants(car, 0, person);
+  assert.ok(tilt(0) > 180 && tilt(2) > 180 && tilt(3) === 0);
+  for (let i = 0; i < 180; i++) {
+    person.x = Math.min(3, person.x + 0.04);
+    brushPlants(car, 1 / 60, person);
+  }
+  assert.ok(tilt(0) > 180 && tilt(2) < 5 && tilt(3) > 180);
 });

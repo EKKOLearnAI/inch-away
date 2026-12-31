@@ -5,16 +5,18 @@ import { mirrorView } from './mirror.ts';
 
 // Reuse the windows' environment map for the trees and sky. Only the car
 // needs a second viewpoint, and only where it can reflect in standing water.
-export function puddleMirror(scene, renderer, camera, car, handheld) {
+export function puddleMirror(scene, renderer, camera, car, handheld, traveler = null) {
   camera.layers.enable(3);
   const eye = new T.PerspectiveCamera();
   eye.layers.set(4);
   scene.traverse((o) => {
     if (o.isLight) o.layers.enable(4);
   });
-  car.traverse((o) => {
-    if (o.isMesh && !o.material.transparent) o.layers.enable(4);
-  });
+  for (const body of [car, traveler]) {
+    body?.traverse((o) => {
+      if (o.isMesh && !o.material.transparent) o.layers.enable(4);
+    });
+  }
 
   const target = new T.WebGLRenderTarget(1, 1);
   const uniforms = {
@@ -37,7 +39,8 @@ export function puddleMirror(scene, renderer, camera, car, handheld) {
     matrix = new T.Matrix4(),
     sphere = new T.Sphere();
   function update() {
-    const { x, z } = car.position;
+    const subject = traveler?.visible ? traveler : car;
+    const { x, z } = subject.position;
     // The reflected silhouette stretches from the wheels towards the eye.
     // Skip the car pass for pools ahead of both the car and its reflection.
     const dx = camera.position.x - x,
@@ -45,7 +48,7 @@ export function puddleMirror(scene, renderer, camera, car, handheld) {
     const span = Math.hypot(dx, dz);
     const fraction = Math.min(
       1.6 / Math.max(0.001, span),
-      0.84 / (1.68 + Math.abs(camera.position.y - car.position.y)),
+      0.84 / (1.68 + Math.abs(camera.position.y - subject.position.y)),
     );
     const reach = fraction * span;
     const u = x + dx * fraction,
@@ -68,13 +71,13 @@ export function puddleMirror(scene, renderer, camera, car, handheld) {
     }
     uniforms.carAmount.value = 1 - smooth(1 + reach, 1.75 + reach, distance);
     if (!nearest) return;
-    car.updateMatrix();
+    subject.updateMatrix();
     if (
       lastPack === Math.floor(surface.value.x * 15) &&
       lastLight === scene.userData.lightVersion &&
       previous.equals(camera.matrixWorld) &&
       lens.equals(camera.projectionMatrix) &&
-      body.equals(car.matrix)
+      body.equals(subject.matrix)
     )
       return;
     const { level, h } = nearest;
@@ -89,7 +92,7 @@ export function puddleMirror(scene, renderer, camera, car, handheld) {
     lastLight = scene.userData.lightVersion;
     previous.copy(camera.matrixWorld);
     lens.copy(camera.projectionMatrix);
-    body.copy(car.matrix);
+    body.copy(subject.matrix);
     mirrorView(eye, camera, intercept, uniforms.carProjector.value, slope);
     const size = handheld ? 288 : 448;
     target.setSize(

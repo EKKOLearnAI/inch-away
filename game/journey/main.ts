@@ -5,6 +5,7 @@ import { modelLibrary } from '../model-library/panel.ts';
 import { traveler } from '../model-library/models/traveler.ts';
 import { walkControls } from './walk-controls.ts';
 import { cameraHandoff, poseTraveler, walkingCamera } from './on-foot.ts';
+import { footprints } from './footprints.ts';
 import type { Walker } from './walking.ts';
 import { undisturbed } from '../segment-03/src/snowpack.ts';
 import { collectParts } from '../model-library/parts.ts';
@@ -96,7 +97,7 @@ async function init() {
   const handoff = cameraHandoff(camera);
   if (person) scene.add(person.root);
   const snow = powder(scene, car, road.height);
-  const mirror = puddleMirror(scene, renderer, camera, car, handheld);
+  const mirror = puddleMirror(scene, renderer, camera, car, handheld, person?.root);
   car.setDirt(Number(params.get('dirt')));
   // Tiny blades and petals are only needed in the main view and its shadows.
   // Keep larger plants, trunks, bridge and landmarks in reflected views.
@@ -144,6 +145,7 @@ async function init() {
     ? collectModels(scene, { woods, climb, fields, highlands, grove, coast: coast.root, car }, road.itinerary, maps)
     : null;
   collectParts(false);
+  const prints = person ? footprints(scene, road.height) : null;
   const bootHeight = (x: number, z: number) => road.height(x, z) + snow.pack.rise(x, z) * 0.9;
   const nearby = obstacleIndex(obstacles);
   const showWoods = sceneryIndex(woods, (o, lo) => {
@@ -171,6 +173,7 @@ async function init() {
       if (!capture) detail.select();
       water?.(null, 0);
       snow.reset();
+      prints?.reset();
     },
   };
   let previousSteer = 0,
@@ -239,7 +242,7 @@ async function init() {
     const enclosed = smooth(1390, 1431, s);
     highlands.visible = s > 144 && s < 1610;
     camera.far = beach ? 620 : 67 + (1720 - 67) * smooth(158, 224, s) * (1 - enclosed) + 23 * enclosed;
-    const bending = brushPlants(car, dt);
+    const bending = brushPlants(car, dt, walker);
     car.motion(distance, steer, brake);
     shadow(x, ride.z, yaw, car.wheelOffset);
     const windmill = Math.abs(s - 82.4) < 14;
@@ -260,10 +263,11 @@ async function init() {
       water?.(null, 0);
       water = surface;
     }
-    const wet = water(ride, dt);
+    const wet = water(ride, dt, walker);
+    const drying = prints?.update(walker, beach, dt);
 
     car.updateSnow();
-    snow.update(ride, dt);
+    snow.update(ride, dt, walker);
     handoff.begin(!!walker, dt);
     const depth = walker
       ? walkingCamera(camera, person.root, view, nearby(z), route, dt)
@@ -271,7 +275,7 @@ async function init() {
     const focus = handoff.finish(depth, dt);
     const portalActive = gateway.update(subject, dt, glimpse);
     if (fields.visible) updateMeadow(dt, z);
-    if (highlands.visible) showPass(z, dt, car, ride);
+    if (highlands.visible) showPass(z, dt, car, subject);
     if (segment.id === '04') showGrove(s, dt, focusPoint, camera);
     else grove.visible = false;
     const flowing = s < 135 && updateCreek(camera, dt);
@@ -281,7 +285,7 @@ async function init() {
     mirror.update();
     render(focus, open, scale);
     return sceneFps(
-      activeSky || open > 0.08,
+      activeSky || open > 0.08 || drying,
       handoff.active || streaming || portalActive || bending || weather.precipitating || wet || flowing || windmill || s > 1150,
     );
   }

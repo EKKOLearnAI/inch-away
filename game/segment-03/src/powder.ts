@@ -81,12 +81,13 @@ export function powder(scene, car, height) {
     path.setDrawRange(0, count * 6);
     positions.needsUpdate = coords.needsUpdate = true;
   }
-  function update(ride, dt) {
+  function update(ride, dt, walker = null) {
     const fresh = smooth(0.18, 0.68, surface.value.z);
-    spray.update(ride, dt, fresh);
+    const step = dt && walker?.step?.ground === 'snow' ? walker.step : null;
+    spray.update(ride, dt, fresh, step);
     // A stationary capture has no ride object but the car still weighs on the snow.
     const pose = ride ?? { ...car.position, yaw: car.rotation.y, steer: 0 };
-    pack.update(pose, car.contacts);
+    pack.update(pose, car.contacts, walker, step);
     if (!ride || !fresh) {
       if (count || previous.length) resetLoose();
       return;

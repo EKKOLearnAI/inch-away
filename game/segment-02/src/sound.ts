@@ -3,6 +3,7 @@ import { bindWeatherSound } from '../../shared/weather-sound.ts';
 import { birdLevel, openness, waterfallLevel } from './route.ts';
 import { colS } from '../../segment-03/src/route.ts';
 import { speedFraction } from '../../shared/motion.ts';
+import type { Footfall } from '../../journey/walking.ts';
 
 // Four irregularly spaced exhaust pulses in two revolutions, with a quieter layer of intake noise.
 export function motor(ctx, destination) {
@@ -133,6 +134,40 @@ async function decode(ctx, data) {
 
 const mix = { engine: 0.448, birds: 0.45, wind: 0.34 };
 
+// Reuse a short noise buffer per surface, with a low heel impact and a
+// lighter scrape. Play only at actual contact, through the existing mute bus.
+function footsteps(ctx: AudioContext, bus: AudioNode) {
+  const buffers = new Map<Footfall['ground'], AudioBuffer>();
+  function build(ground: Footfall['ground']) {
+    const water = ground === 'water', snow = ground === 'snow';
+    const buffer = ctx.createBuffer(1, Math.round(ctx.sampleRate * 0.24), ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    const rate = water ? 2200 : snow ? 3400 : ground === 'sand' ? 1450 : 840;
+    const alpha = 1 - Math.exp(-2 * Math.PI * rate / ctx.sampleRate);
+    let low = 0, grain = 0, grit = 1;
+    for (let i = 0; i < data.length; i++) {
+      const t = i / ctx.sampleRate, noise = Math.random() * 2 - 1;
+      low += (noise - low) * 0.028;
+      grain += (noise - grain) * alpha;
+      if (!(i % 117)) grit = 0.28 + Math.random() * 0.72;
+      const hit = low * 2.9 * Math.exp(-42 * t);
+      const tail = (grain - low) * grit * Math.exp(-(water ? 17 : snow ? 21 : 29) * t);
+      const flick = water ? Math.exp(-Math.abs(t - 0.063) * 37) * grain * 0.38 : 0;
+      data[i] = (hit + tail + flick) * Math.min(1, t * 460) * (1 - t / 0.24);
+    }
+    return buffer;
+  }
+  return (step: Footfall) => {
+    if (!buffers.has(step.ground)) buffers.set(step.ground, build(step.ground));
+    const source = ctx.createBufferSource(), gain = ctx.createGain();
+    source.buffer = buffers.get(step.ground);
+    source.playbackRate.value = 0.92 + Math.random() * 0.14 + step.side * 0.033;
+    gain.gain.value = (0.08 + 0.11 * step.speed) * (step.ground === 'water' ? 1.25 : 1);
+    source.connect(gain).connect(bus);
+    source.start();
+  };
+}
+
 export function audioSystem(car) {
   let ride = car;
   const { birds } = window.gameAudio;
@@ -140,6 +175,7 @@ export function audioSystem(car) {
   let ctx,
     bus,
     setMotor,
+    footstep,
     setWind,
     setSurf,
     birdChannel,
@@ -196,6 +232,10 @@ export function audioSystem(car) {
     ride = walker ?? car;
     if (!ctx) return;
     setMotor(car.speed, pedal, !walker);
+    if (walker?.step && enabled && ctx.state === 'running') {
+      footstep ??= footsteps(ctx, bus);
+      footstep(walker.step);
+    }
     updateBirds();
     const speed = speedFraction(ride.speed);
     const gust = Math.exp(-(((-ride.z - colS) / 27) ** 2));

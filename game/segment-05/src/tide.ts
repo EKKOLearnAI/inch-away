@@ -121,7 +121,7 @@ const waveFragment =
  uniform sampler2D carImage;
  uniform float carAmount;
  uniform sampler2D grain;
- uniform vec4 bug;
+ uniform vec2 observer;
  uniform float washActive;
  uniform vec4 impacts[12];
  uniform vec4 wake[${wakeCount}];
@@ -150,7 +150,7 @@ const waveFragment =
    vec3 face=normalize(cross(dFdx(sea),dFdy(sea)));
    vec2 tilt=clamp(face.xz,-.52,.52)*nearWater;
    vec2 gradient=.46*tilt+ripple*(.009+.046*nearWater)*breeze;
-   float dist=length(sea.xz-bug.xy);
+   float dist=length(sea.xz-observer);
    float trail=0.;
    vec2 push=vec2(0.);
    if(washActive>0.&&dist<7.&&d<.66){
@@ -177,11 +177,13 @@ const waveFragment =
      for(int i=0;i<12;i++){
         vec4 drop=impacts[i];
         float age=time-drop.z;
-        if(drop.w<=0.||age>.34)continue;
+        bool boot=drop.w<0.;
+        float life=boot?.91:.34;
+        if(drop.w==0.||age>life)continue;
         vec2 gap=sea.xz-drop.xy;
         float dist=length(gap);
-        float edge=dist-.038-.57*age;
-        float ring=drop.w*exp(-edge*edge*1860.)*(1.-smoothstep(.0,.34,age));
+        float edge=dist-(boot?.09:.038)-.57*age;
+        float ring=abs(drop.w)*exp(-edge*edge*(boot?488.:1860.))*(1.-smoothstep(.0,life,age));
         push+=gap/max(dist,.0001)*ring*.32;
         trail+=ring*.45;
      }
@@ -270,6 +272,7 @@ function patch(start) {
 }
 export function tides(root, mirror, wash, grain, horizon, contacts) {
   const clock = { value: 0 },
+    observer = { value: new T.Vector2() },
     park = { value: new T.Vector4() };
   const ground = beachMaterial(clock, park, contacts);
   const sea = new T.ShaderMaterial({
@@ -279,7 +282,7 @@ export function tides(root, mirror, wash, grain, horizon, contacts) {
       ...horizon,
       time: clock,
       grain: { value: grain },
-      bug: park,
+      observer,
       ...wash,
     },
     vertexShader: waveVertex,
@@ -303,8 +306,9 @@ export function tides(root, mirror, wash, grain, horizon, contacts) {
     wave.renderOrder = 1;
     wave.layers.enable(1);
   }
-  return (ride, dt) => {
+  return (ride, dt, subject = ride) => {
     clock.value += dt;
+    observer.value.set(subject.x, subject.z);
     park.value.set(ride.x, ride.z, Math.cos(ride.yaw), Math.sin(ride.yaw));
   };
 }

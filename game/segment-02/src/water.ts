@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { puddleSurface, wheelRings, ringCount, shoulder, waveSpeed } from '../../shared/puddles.ts';
+import { puddleStep, puddleSurface, wheelRings, ringCount, shoulder, waveSpeed } from '../../shared/puddles.ts';
 import { maxTyreSpeed, speedFraction } from '../../shared/motion.ts';
 import { section } from '../../segment-03/src/route.ts';
 import { roadPools } from './route.ts';
@@ -120,8 +120,7 @@ export function water(scene, car, maps, mirror, joined = false) {
       const kick = Math.sqrt(wet) * amount;
       const outward = rand(0.83, 2.08) * kick;
       const along = rand(-0.16, 0.14) * speed;
-      const drop = pool[nextDrop];
-      nextDrop = (nextDrop + 1) % maxDrops;
+      const drop = takeDrop();
       drop.live = true;
       drop.x = px;
       drop.z = pz;
@@ -216,7 +215,12 @@ export function water(scene, car, maps, mirror, joined = false) {
     return rippling || count > 0 || !!distance;
   }
 
-  return (ride, dt) => {
+  function takeDrop() {
+    const drop = pool[nextDrop];
+    nextDrop = (nextDrop + 1) % maxDrops;
+    return drop;
+  }
+  return (ride, dt, walker = null) => {
     car.contacts.forEach(({ x, z }, i) => tyres[i].set(x, z));
     if (!ride) {
       if (active) {
@@ -234,7 +238,15 @@ export function water(scene, car, maps, mirror, joined = false) {
       return false;
     }
     if (dt <= 0) return active;
-    const distance = ride.distance - lastDistance;
+    if (walker) {
+      const force = puddleStep(walker, height, waterHeight, lane, 2.1, rings[nextRing], wakeDirs[nextRing], takeDrop);
+      if (force) {
+        strength[nextRing] = force;
+        nextRing = (nextRing + 1) % wheelRings;
+        active = true;
+      }
+    }
+    const distance = walker ? 0 : ride.distance - lastDistance;
     lastDistance = ride.distance;
     active = (active || !!distance) && animate(ride, dt, distance);
     return active;

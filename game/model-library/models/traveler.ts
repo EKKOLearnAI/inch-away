@@ -1,6 +1,31 @@
 import { ball, batch, box, cyl, group, mat, ring, shade, tube } from '../../shared/lib.ts';
 import { modelRoot } from '../parts.ts';
 import * as T from 'three';
+import { surface } from '../../shared/accumulation.ts';
+
+// Let the same weather that coats the luggage settle on the top of the
+// hat and blanket. Sample the fabric locally so the snow follows the head.
+function outdoorFabric(material: T.MeshStandardMaterial) {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.packDepth = surface;
+    shader.vertexShader = 'varying vec3 cloth; varying float upward;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', `
+        #include <begin_vertex>
+        cloth=position;
+        upward=normalize(mat3(modelMatrix)*normal).y;
+      `);
+    shader.fragmentShader = 'uniform vec4 packDepth; varying vec3 cloth; varying float upward;\n' +
+      shader.fragmentShader.replace('#include <roughnessmap_fragment>', `
+        #include <roughnessmap_fragment>
+        float fleck=.068*sin(109.*cloth.x+2.3*cos(84.*cloth.z))+.053*sin(135.*cloth.z+1.7*sin(91.*cloth.x))
+                    +.04*sin(271.*cloth.x+319.*cloth.z+cloth.y*163.);
+        float snow=smoothstep(1.07,1.26,upward+fleck+.74*packDepth.x)*smoothstep(.02,.25,packDepth.x);
+        diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.14*packDepth.w),vec3(.74,.84,.95)*(1.+fleck),snow);
+        roughnessFactor=mix(roughnessFactor*(1.-.37*packDepth.w),.94,snow);
+      `);
+  };
+}
+
 // Local -Z is forward, just like the Beetle. Keep the joints outside the
 // rigid batches so the library and the animated figure share the same meshes.
 export function traveler() {
@@ -12,6 +37,7 @@ export function traveler() {
   const brass = mat(0xf6bd59, 0.32, 0.58), canvas = mat(0x93b4a1);
   const hair = mat(0x432117, 0.83), skin = mat(0xffbd85), cheeks = mat(0xf68b65);
   const eyes = mat(0x221417, 0.27), white = mat(0xfff4d3);
+  for (const fabric of [felt, canvas, jacket]) outdoorFabric(fabric);
   const body = group(root, 0, 0.375);
   const coat = group(body);
   box(coat, jacket, 0, 0.146, 0, 0.346, 0.397, 0.258, 0.108);
@@ -100,4 +126,73 @@ export function traveler() {
   });
   root.visible = false;
   return { root, body, head, scarf, limbs };
+}
+
+// A single bounded draw for transient sole marks, like the tire ribbons.
+// Subdivide each patch so it can follow gravel ruts and curved sandbanks.
+export function bootMarks(capacity: number) {
+  const geo = new T.BufferGeometry();
+  const count = capacity * 5 * 7;
+  const position = new T.BufferAttribute(new Float32Array(count * 3), 3).setUsage(T.DynamicDrawUsage);
+  const stamp = new T.BufferAttribute(new Float32Array(count * 4), 4).setUsage(T.DynamicDrawUsage);
+  geo.setAttribute('position', position);
+  geo.setAttribute('stamp', stamp);
+  const indices = [];
+  for (let k = 0; k < capacity; k++) {
+    for (let j = 0; j < 6; j++) {
+      for (let i = 0; i < 4; i++) {
+        const a = k * 35 + j * 5 + i;
+        indices.push(a, a + 5, a + 1, a + 1, a + 5, a + 6);
+      }
+    }
+  }
+  geo.setIndex(indices);
+  geo.setDrawRange(0, 0);
+  const time = { value: 0 };
+  const material = new T.ShaderMaterial({
+    uniforms: { time, pack: surface },
+    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+    vertexShader: `
+      attribute vec4 stamp;
+      varying vec4 mark;
+      varying float level;
+      void main(){
+        mark=stamp;
+        level=position.y;
+        gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader: `
+      varying vec4 mark;
+      varying float level;
+      uniform float time;
+      uniform vec4 pack;
+      void main(){
+        float x=abs(mark.x), y=mark.y;
+        float arch=.013*(1.-smoothstep(.0,.04,abs(y-.032)));
+        float edge=length(max(vec2(x-.034+arch,abs(y)-.071),vec2(0.)));
+        float sole=1.-smoothstep(.036,.053,edge);
+        float tread=smoothstep(.1,.7,cos(142.*y-x*39.));
+        float heel=smoothstep(.006,.017,abs(y-.037));
+        float rim=1.-smoothstep(.002,.012,abs(edge-.05));
+        float age=time-mark.z;
+        float opacity=sole*(.36+.19*tread)*(.44+.56*heel);
+        vec3 ink=vec3(.16,.071,.043);
+        if(mark.w<0.){
+          opacity*=-mark.w*(1.-smoothstep(1.,8.,age));
+          ink=vec3(.028,.015,.009);
+        }else if(mark.w<1.5){
+          float dry=smoothstep(-.005,.067,level);
+          opacity=(opacity+rim*.14)*(.19+.81*dry)*(1.-smoothstep(1.,5.,age)*(1.-dry));
+          ink=mix(ink,vec3(1.11,.94,.74),rim*smoothstep(-.07,.04,y));
+        }else{
+          ink=vec3(.09,.15,.24);
+          opacity*=smoothstep(.18,.53,pack.z);
+        }
+        gl_FragColor=vec4(ink,opacity);
+      }`,
+  });
+  const mesh = new T.Mesh(geo, material);
+  mesh.name = '旅人足迹';
+  mesh.frustumCulled = false;
+  return { mesh, position, stamp, time };
 }
