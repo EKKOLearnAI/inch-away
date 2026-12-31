@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { vehicleState, type Obstacle } from '../game/shared/motion.ts';
 import { itinerary } from '../game/journey/segments.ts';
 import { localPoint } from '../game/journey/passage.ts';
-import { canBoard, leaveCar, walk, type Footfall } from '../game/journey/walking.ts';
+import { bootPose, canBoard, leaveCar, walk, type Footfall } from '../game/journey/walking.ts';
 import { brushPlants, flexible } from '../game/shared/plant-contact.ts';
 import { snowpack } from '../game/segment-03/src/snowpack.ts';
 import { MeshStandardMaterial } from 'three';
@@ -96,7 +96,34 @@ test('落脚与步幅同步。停下和抵住车身时不会连续制造脚印',
   assert.ok(wet.speed > 0 && wet.speed < p.speed);
 });
 
-test('急行只消耗移动中的体力，耗尽后平稳降速，恢复四成才可再次急行', () => {
+test('小跑有双脚腾空的阶段，切换步态不跳步，每次鞋印落在支撑脚下', () => {
+  const car = park();
+  const p = leaveCar(flat, car);
+  assert.ok(p);
+  const steps: Footfall[] = [];
+  let airborne = 0;
+  for (let i = 0; i < 240; i++) {
+    const old = p.phase;
+    const running = i >= 30 && i < 180;
+    walk(flat, car, p, 1 / 60, 0, 0, 1, running);
+    assert.ok(p.phase > old && p.phase - old < 0.09);
+    if (bootPose(p, 1).lift > 0.03 && bootPose(p, -1).lift > 0.03) airborne++;
+    if (p.step) {
+      const boot = bootPose(p, p.step.side);
+      assert.ok(boot.lift < 0.001);
+      assert.ok(Math.abs(p.step.z - (p.z + boot.z - 0.029)) < 1e-6);
+      steps.push(p.step);
+    }
+  }
+  assert.ok(airborne > 20);
+  assert.ok(steps.every((s, i) => s.side === (i % 2 ? -1 : 1)));
+  const steady = steps.filter(s => s.speed > 2.47);
+  assert.ok(steady.length >= 7);
+  assert.ok(steady.every((s, i) => !i || Math.abs(steady[i - 1].z - s.z - 0.54) < 0.002));
+  assert.ok(p.run < 0.001);
+});
+
+test('小跑只消耗移动中的体力，耗尽后平稳降速，恢复四成才可再次小跑', () => {
   const car = park();
   const p = leaveCar(flat, car);
   assert.ok(p);
@@ -106,7 +133,7 @@ test('急行只消耗移动中的体力，耗尽后平稳降速，恢复四成�
   move(60, 0, true);
   assert.equal(p.stamina, 1);
   move(60, 1, true);
-  assert.ok(p.speed > 1.6 && p.speed <= 1.65 && Math.abs(p.stamina - 0.8) < 1e-6);
+  assert.ok(p.speed > 2.47 && p.speed <= 2.48 && Math.abs(p.stamina - 0.8) < 1e-6);
   move(242, 1, true);
   assert.ok(p.tired && p.stamina < 0.01);
   move(60, 1, true);
@@ -114,7 +141,7 @@ test('急行只消耗移动中的体力，耗尽后平稳降速，恢复四成�
   move(120, 0, false);
   assert.ok(!p.tired && p.stamina > 0.4);
   move(30, 1, true);
-  assert.ok(p.speed > 1.6);
+  assert.ok(p.speed > 2.46);
   move(360, 0, false);
   assert.equal(p.stamina, 1);
   const blocked = leaveCar(flat, car);

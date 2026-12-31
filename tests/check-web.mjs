@@ -57,7 +57,8 @@ async function checkWalking(page, mobile) {
     await page.keyboard.down('w');
     release = async () => { await page.keyboard.up('w'); await page.keyboard.up('Shift'); };
   }
-  await page.waitForFunction(() => journey.state.walker.distance > 0.38 && journey.state.walker.speed > 1.4);
+  // The longer running stride must actually land before checking its sound.
+  await page.waitForFunction(() => journey.state.walker.phase >= 1 && journey.state.walker.speed > 2.24);
   assert.ok(await page.evaluate(() => journey.state.walker.stamina < 1));
   await release();
   await page.waitForFunction(() => journey.state.walker.speed === 0);

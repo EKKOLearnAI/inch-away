@@ -11,8 +11,9 @@ export interface Footfall extends Pose {
 
 // The boot reaches the ground every half cycle. Use distance, not a timer,
 // so stopping against an obstacle can't generate new splashes or prints.
-export const pace = 0.34;
-export const stance = 0.092;
+const walkSpeed = 1.23, runSpeed = 2.48;
+const walkPace = 0.34, runPace = 0.54;
+const stance = 0.092;
 export interface Walker extends Pose {
   elevation: number;
   distance: number;
@@ -21,10 +22,42 @@ export interface Walker extends Pose {
   stamina: number;
   tired: boolean;
   haste: number;
+  phase: number;
+  run: number;
   change?: { boarding: boolean; progress: number };
   step?: Footfall;
   immersion?: number;
   wetSoles?: number;
+}
+
+function ease(t: number) {
+  const u = Math.min(1, Math.max(0, t));
+  return u * u * (3 - 2 * u);
+}
+
+// Phase counts steps. Each boot repeats after two steps, even when the
+// distance between landings changes halfway through a stride.
+export function bootPose(p: Walker, side: number) {
+  const t = (p.phase + (side > 0 ? 1 : 0)) % 2;
+  const walkZ = walkPace * (t <= 1 ? t - 0.5 : 0.5 - ease(t - 1));
+  const walkLift = Math.max(0, -Math.sin(Math.PI * t)) * 0.083;
+  // A running foot pushes off early. Continue backwards at ground speed,
+  // fold the leg under the pack, then reach forward for the next landing.
+  const swing = Math.max(0, (t - 0.6) / 1.4);
+  const runZ = runPace * (t - 2 * ease(swing)) - 0.145;
+  const push = ease((t - 0.38) / 0.24);
+  const arc = Math.sin(Math.PI * swing);
+  // Fold the heel behind the body, lower it as the knees pass, and
+  // bring the toe over the ground before the next strike.
+  const heel = 0.054 * push + 0.111 * ease((t - 0.6) / 0.36);
+  const recovery = heel - 0.093 * ease((t - 0.95) / 0.36) + 0.03 * ease((t - 1.32) / 0.33);
+  const runLift = recovery * (1 - Math.max(0, (t - 1.7) / 0.3) ** 1.7);
+  const pitch = -(0.35 * push + 0.65 * arc) * (1 - ease((t - 1) / 0.72));
+  return {
+    z: (walkZ + (runZ - walkZ) * p.run) * p.stride,
+    lift: (walkLift + (runLift - walkLift) * p.run) * p.stride,
+    pitch: (pitch * p.run - 2 * walkLift * (1 - p.run)) * p.stride,
+  };
 }
 
 interface Ground {
@@ -64,7 +97,7 @@ export function leaveCar(route: Ground, car: Ride): Walker | null {
     const elevation = route.footing(x, z);
     if (Math.abs(elevation - route.footing(car.x, car.z)) > 0.56) continue;
     return { x, z, yaw: car.yaw, elevation, distance: 0, speed: 0, stride: 0,
-      stamina: 1, tired: false, haste: 0 };
+      stamina: 1, tired: false, haste: 0, phase: 0, run: 0 };
   }
   return null;
 }
@@ -75,7 +108,8 @@ export function walk(route: Ground, car: Ride, p: Walker, dt: number, spin: numb
   const brisk = hurry && length > 0 && !p.tired;
   const paceTarget = brisk ? 1 : 0;
   p.haste += (paceTarget - p.haste) * (1 - Math.exp(-dt * 10));
-  const travel = Math.min(1, length) * (1.23 + 0.42 * p.haste) * dt * (1 - 0.31 * (p.immersion ?? 0));
+  const drag = 1 - 0.31 * (p.immersion ?? 0);
+  const travel = Math.min(1, length) * (walkSpeed + (runSpeed - walkSpeed) * p.haste) * dt * drag;
   p.step = null;
   const steps = Math.ceil(travel / 0.04);
   const before = p.distance;
@@ -115,11 +149,17 @@ export function walk(route: Ground, car: Ride, p: Walker, dt: number, spin: numb
   }
   p.stride += (Math.min(1, p.speed / 0.7) - p.stride) * (1 - Math.exp(-dt * 19));
   if (p.stride < 0.002) p.stride = 0;
-  const index = Math.floor(p.distance / pace);
-  if (index > Math.floor(before / pace)) {
+  // Partial stick travel and sliding against a wall can result in walking
+  // speed even with Shift held. Keep the gait tied to actual travel.
+  if (p.speed) p.run = Math.min(1, Math.max(0, (p.speed / drag - walkSpeed) / (runSpeed - walkSpeed)));
+  else if (!p.stride) p.run = 0;
+  const last = Math.floor(p.phase);
+  p.phase += (p.distance - before) / (walkPace + (runPace - walkPace) * p.run);
+  const index = Math.floor(p.phase);
+  if (index > last) {
     const side = index % 2 ? 1 : -1;
     const c = Math.cos(p.yaw), s = Math.sin(p.yaw);
-    const forward = (pace * 0.5 - (p.distance - index * pace)) * p.stride + 0.029;
+    const forward = 0.029 - bootPose(p, side).z;
     p.step = {
       x: p.x + c * side * stance - s * forward,
       z: p.z - s * side * stance - c * forward,

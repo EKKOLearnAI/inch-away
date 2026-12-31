@@ -21,11 +21,11 @@ export function walkControls(
   const hurry = document.createElement('button');
   hurry.className = 'glass';
   hurry.dataset.action = 'hurry';
-  hurry.title = '按住急行 (Shift)';
+  hurry.title = '按住小跑 (Shift)';
   hurry.setAttribute('aria-keyshortcuts', 'Shift');
   hurry.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">
     <path d="M3 8h11a3 3 0 1 0-3-3M2 12h17a2 2 0 1 0-2-2M5 16h9a3 3 0 1 1-3 3"/>
-    </svg><span>急行</span><kbd>Shift</kbd><i role="meter" aria-label="体力" aria-valuemin="0" aria-valuemax="100"></i>`;
+    </svg><span>小跑</span><kbd>Shift</kbd><i role="meter" aria-label="体力" aria-valuemin="0" aria-valuemax="100"></i>`;
   const meter = hurry.querySelector('i');
   const effort = hurry.querySelector('span');
   const button = document.createElement('button');
@@ -93,7 +93,7 @@ export function walkControls(
       }
       hurry.classList.toggle('resting', p.tired);
       hurry.classList.toggle('brisk', p.haste > 0.1 && p.speed > 0 && !p.tired);
-      const caption = p.tired ? '恢复' : '急行';
+      const caption = p.tired ? '恢复' : '小跑';
       if (effort.textContent !== caption) effort.textContent = caption;
     } else {
       camera.querySelector('span').textContent = state.cockpit ? '车外' : '车内';
@@ -144,7 +144,7 @@ export function walkControls(
       state.spin = state.lift = 0;
       state.zoom = 1;
       hud.classList.toggle('walking', !!state.walker);
-      hint(p ? '已上车' : touch.matches ? '摇杆行走 · 按住急行' : 'WASD 行走 · 按住 Shift 急行');
+      hint(p ? '已上车' : touch.matches ? '摇杆行走 · 按住小跑' : 'WASD 行走 · 按住 Shift 小跑');
     }
     update();
     queue();

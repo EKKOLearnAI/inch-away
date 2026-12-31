@@ -93,7 +93,7 @@ export function controls(el, compose, capture, obstacles, route) {
   function clearInput() {
     walking?.release();
     if (state.walker) {
-      state.walker.speed = state.walker.stride = state.walker.haste = 0;
+      state.walker.speed = state.walker.stride = state.walker.haste = state.walker.run = 0;
       state.walker.step = null;
     }
     keys.clear();

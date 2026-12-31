@@ -3,7 +3,7 @@ import { localPoint } from './passage.ts';
 import { driverScale, seat } from './cockpit.ts';
 import { clamp, smooth, vec } from '../shared/lib.ts';
 import { placeCamera } from '../shared/orbit.ts';
-import { pace, type Walker } from './walking.ts';
+import { bootPose, type Walker } from './walking.ts';
 import type { Group, PerspectiveCamera } from 'three';
 
 // Only ease the handoff between nearby subjects. Menu jumps, camera resets
@@ -80,22 +80,26 @@ export function poseTraveler(
     wind.motes.position.y -= 0.26 * (1 - size);
     wind.time.value = t;
   }
-  const cycle = p.distance / (2 * pace);
-  const sway = Math.cos(cycle * Math.PI * 2) * p.stride;
+  const phase = Math.PI * p.phase;
+  const sway = Math.cos(phase) * p.stride;
+  const run = p.run * p.stride;
+  const swing = Math.cos(phase + 0.32);
+  const compression = Math.cos(2 * (phase - 0.3 * Math.PI));
   const c = Math.cos(p.yaw), s = Math.sin(p.yaw);
-  const hip = 0.365 - 0.054 * sway * sway - 0.064 * crouch - 0.021 * gust;
+  const walkHip = 0.365 - 0.054 * sway * sway;
+  const hip = walkHip + (0.318 - 0.038 * compression - walkHip) * run - 0.064 * crouch - 0.021 * gust;
   body.position.y = hip;
-  body.rotation.set(-0.078 * p.stride - 0.084 * p.haste - 0.23 * crouch, -0.109 * sway, 0.043 * sway + 0.14 * gust);
-  head.rotation.set(0.052 * p.stride + 0.06 * p.haste + 0.18 * gust, 0.067 * sway, -0.028 * sway - 0.12 * gust);
-  scarf.rotation.x = -0.42 - 0.65 * p.stride - 0.21 * sway - 0.29 * p.haste - 1.25 * gust;
-  for (const { side, arm, leg, shin, boot, contact } of limbs) {
-    const t = (cycle + (side > 0 ? 0.5 : 0)) % 1;
-    const z = pace * (t < 0.5 ? t * 2 - 0.5 : 0.5 - smooth(0.5, 1, t)) * p.stride;
-    const lift = Math.max(0, -Math.sin(2 * Math.PI * t)) * 0.083 * p.stride;
+  const twist = -0.109 * sway * (1 - p.run) + 0.19 * swing * run;
+  body.rotation.set(-0.078 * p.stride - (0.22 + 0.028 * compression) * run - 0.23 * crouch,
+    twist, 0.043 * sway + 0.046 * run * Math.sin(phase) + 0.14 * gust);
+  head.rotation.set(0.052 * p.stride + 0.175 * run + 0.18 * gust, -0.65 * twist, -0.028 * sway - 0.12 * gust);
+  scarf.rotation.x = -0.42 - 0.65 * p.stride - 0.21 * sway - (0.52 + 0.19 * compression) * run - 1.25 * gust;
+  for (const { side, arm, elbow, leg, shin, boot, contact } of limbs) {
+    const { z, lift, pitch } = bootPose(p, side);
     const x = leg.position.x;
     const floor = footing(p.x + c * x + s * z, p.z - s * x + c * z) - p.elevation;
     contact.position.set(x, floor + 0.012, z);
-    contact.material.opacity = (0.63 - lift * 5) * (1 - smooth(0, 0.135, root.position.y - p.elevation));
+    contact.material.opacity = Math.max(0, 0.63 - lift * 5) * (1 - smooth(0, 0.135, root.position.y - p.elevation));
     // Solve the two leg segments for the ankle, then keep the sole level.
     const thigh = 0.172, calf = 0.128;
     const down = hip - 0.069 - floor - lift;
@@ -104,9 +108,11 @@ export function poseTraveler(
     leg.position.y = hip;
     leg.rotation.x = Math.atan2(-z, down) + Math.atan2(calf * Math.sin(knee), thigh + calf * Math.cos(knee));
     shin.rotation.x = -knee;
-    boot.rotation.x = knee - leg.rotation.x - lift * 2;
-    arm.rotation.x = side * sway * (0.53 + 0.17 * p.haste) - 0.39 * gust;
-    arm.rotation.z = side * (0.15 + 0.94 * gust);
+    boot.rotation.x = knee - leg.rotation.x + pitch;
+    const lead = side * swing;
+    arm.rotation.x = side * sway * 0.53 * (1 - p.run) + (0.92 * lead - 0.14) * run - 0.39 * gust;
+    arm.rotation.z = side * (0.15 + 0.17 * run + 0.94 * gust);
+    elbow.rotation.x = (1.27 + 0.21 * lead) * run;
   }
 }
 

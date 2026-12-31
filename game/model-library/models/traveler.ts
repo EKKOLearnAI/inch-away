@@ -112,9 +112,16 @@ export function traveler(seated = false) {
   const limbs = [-1, 1].map((side) => {
     const arm = group(body, side * 0.184, 0.251);
     arm.rotation.z = side * 0.15;
-    ball(arm, jacket, 0, -0.081, 0, 0.071, 0.151, 0.077);
-    cyl(arm, hem, 0, -0.186, 0, 0.061, 0.041);
-    ball(arm, skin, 0, -0.222, -0.009, 0.052, 0.066, 0.056);
+    // Keep the seated sleeve straight so the driver can reach both grips.
+    const elbow = group(arm, 0, -0.115);
+    if (seated) {
+      ball(arm, jacket, 0, -0.081, 0, 0.071, 0.151, 0.077);
+    } else {
+      ball(arm, jacket, 0, -0.056, 0, 0.073, 0.118, 0.077);
+      ball(elbow, jacket, 0, -0.038, 0, 0.068, 0.096, 0.069);
+    }
+    cyl(elbow, hem, 0, -0.071, 0, 0.061, 0.041);
+    ball(elbow, skin, 0, -0.107, -0.009, 0.052, 0.066, 0.056);
     const leg = group(root, side * 0.092, 0.369);
     cyl(leg, pants, 0, -0.099, 0, 0.067, 0.214, 0.081);
     const shin = group(leg, 0, -0.172);
@@ -132,7 +139,7 @@ export function traveler(seated = false) {
       shin.rotation.x = -1.13;
       boot.rotation.x = -0.25;
     }
-    return { side, arm, leg, shin, boot, contact };
+    return { side, arm, elbow, leg, shin, boot, contact };
   });
   root.visible = seated;
   return { root, body, coat, head, scarf, limbs };
