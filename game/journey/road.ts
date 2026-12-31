@@ -6,6 +6,7 @@ import { itinerary } from './segments.ts';
 import { height as forestHeight, terrain as forestFloor } from '../segment-01/src/ground.ts';
 import { height as mountainHeight } from '../segment-02/src/ground.ts';
 export { itinerary };
+export { cruiseInput } from './cruise.ts';
 
 // Both centre lines coincide through the post office. Keep the last forest
 // puddle and first mountain puddle outside the blend, including wheel travel.

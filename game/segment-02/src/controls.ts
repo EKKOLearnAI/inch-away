@@ -83,8 +83,9 @@ export function controls(el, compose, capture, obstacles, route) {
     presses = new Map(),
     pointers = new Map();
   let tipTimer;
-  const { queue, stop } = drivingFrames(tick, capture, () => menu?.open);
+  const { queue, stop } = drivingFrames(tick, capture, () => menu?.open, () => !!cruise?.active);
   const walking = route?.walkControls?.(state, route, queue, clearInput, hint);
+  const cruise = walking?.cruise;
 
   function hint(text, duration = 4200) {
     clearTimeout(tipTimer);
@@ -105,12 +106,16 @@ export function controls(el, compose, capture, obstacles, route) {
       state.walker.speed = state.walker.stride = state.walker.haste = state.walker.run = 0;
       state.walker.step = null;
     }
+    clearHeldControls();
+  }
+  function clearHeldControls() {
     keys.clear();
     pointers.clear();
     presses.clear();
     document.querySelectorAll('.held').forEach((b) => b.classList.remove('held'));
   }
   function centerWheel() {
+    cruise?.cancel();
     ride.steer = 0;
     queue();
   }
@@ -186,7 +191,16 @@ export function controls(el, compose, capture, obstacles, route) {
     }
     const wasBlocked = r.blocked;
     const previousZ = r.z;
-    if (advance(r, dt, { gas, reverse, turn, brake }, nearby(r.z))) {
+    if (cruise?.active && (turn || brake || reverse)) cruise.cancel();
+    const input = cruise?.active ? route.cruiseInput(r, route.lane) : { gas, reverse, turn, brake };
+    const hit = advance(r, dt, input, nearby(r.z));
+    if (cruise?.active && r.blocked) {
+      cruise.cancel();
+      hint('巡航已停止 · 前方是' + r.blocked);
+    } else if (cruise?.active && input.brake && !r.speed) {
+      cruise.cancel();
+      hint('抵达' + itinerary.last.to + ' · 巡航结束');
+    } else if (hit) {
       if (r.blocked === '路段终点' && r.z < r.limit + 0.001) {
         hint(
           !stationPreview
@@ -210,14 +224,14 @@ export function controls(el, compose, capture, obstacles, route) {
         savedPose = { x: r.x, z: r.z, yaw: r.yaw };
       }
     } else next.hidden = true;
-    if ((turn || wasBlocked) && !r.blocked) notice.style.opacity = 0;
+    if (!r.blocked && (turn || (wasBlocked && (gas || reverse)))) notice.style.opacity = 0;
     indicate(r);
-    sound(!brake && !r.blocked && gas !== reverse);
+    sound(!input.brake && !r.blocked && input.gas !== input.reverse);
     const level = surface(r.x, r.z);
     r.elevation += (level - r.elevation) * (1 - Math.exp(-dt * 5.2));
     if (Math.abs(r.elevation - level) < 0.0004) r.elevation = level;
     const running =
-      (!r.blocked && (gas || reverse)) ||
+      cruise?.active || (!r.blocked && (gas || reverse)) ||
       turn ||
       r.steer ||
       r.speed ||
@@ -242,6 +256,7 @@ export function controls(el, compose, capture, obstacles, route) {
   for (const b of document.querySelectorAll<HTMLElement>('[data-action]')) {
     b.onpointerdown = (e) => {
       e.preventDefault();
+      cruise?.cancel();
       b.setPointerCapture(e.pointerId);
       presses.set(e.pointerId, b.dataset.action);
       b.classList.add('held');
@@ -266,6 +281,7 @@ export function controls(el, compose, capture, obstacles, route) {
     if (menu?.open) return;
     if (code === 'Space' || code.startsWith('Arrow')) e.preventDefault();
     if (e.repeat) return;
+    if (code === 'KeyP' && cruise) return cruise.toggle();
     if (code === 'KeyE' && walking) return walking.toggle();
     if (code === 'KeyV' && walking) return walking.switchView();
     if (code === 'KeyG' && walking) return walking.switchTraveler();
@@ -277,32 +293,34 @@ export function controls(el, compose, capture, obstacles, route) {
       )
     )
       return;
+    if (!code.startsWith('Shift')) cruise?.cancel();
     keys.add(code);
     queue();
   });
   addEventListener('keyup', (e) => {
     if (keys.delete(e.code)) queue();
   });
+  function releaseFocus() {
+    // A second window can take focus while the road is still visible.
+    // Drop stale keys and gestures without cancelling automatic steering.
+    if (cruise?.active) return clearHeldControls();
+    clearInput();
+    ride.speed = 0;
+    ride.steer = 0;
+    indicate(ride);
+    sound(false, state.walker);
+  }
   if (__APP_SHELL__) {
     window.inchAway.onActivity((active) => {
       if (active) {
         if (!capture) queue();
-        return;
+      } else {
+        stop();
+        releaseFocus();
       }
-      stop();
-      clearInput();
-      ride.speed = 0;
-      ride.steer = 0;
-      indicate(ride);
-      sound(false, state.walker);
     });
   }
-  addEventListener('blur', () => {
-    clearInput();
-    ride.speed = 0;
-    ride.steer = 0;
-    sound(false, state.walker);
-  });
+  addEventListener('blur', releaseFocus);
   $('#hud').hidden = capture;
   indicate(ride);
   if (!capture) queue();

@@ -1,6 +1,6 @@
 export interface Pose { x: number; z: number; yaw: number }
 export interface Obstacle { x: number; z: number; r: number; name: string }
-export interface DriveInput { gas: boolean; reverse: boolean; turn: number; brake: boolean }
+export interface DriveInput { gas: boolean; reverse: boolean; turn: number; brake: boolean; speedLimit?: number }
 export interface Ride extends Pose {
   limit: number;
   follow: number;
@@ -69,7 +69,7 @@ export function obstacleAt(x: number, z: number, yaw: number, obstacles: readonl
 export function integrate(
   r: Ride,
   dt: number,
-  { gas, reverse, turn, brake }: DriveInput,
+  { gas, reverse, turn, brake, speedLimit }: DriveInput,
   obstacles: readonly Obstacle[],
   blockedBy: Boundary,
   {
@@ -81,7 +81,8 @@ export function integrate(
   } = {},
 ) {
   // Partial submersion increases rolling resistance on either throttle direction.
-  const target = brake || gas === reverse ? 0 : (gas ? forward : -maxReverseSpeed) * (1 - 0.21 * immersion);
+  const pace = speedLimit == null ? forward : clamp(speedLimit, 0, forward);
+  const target = brake || gas === reverse ? 0 : (gas ? pace : -maxReverseSpeed) * (1 - 0.21 * immersion);
   const prevSpeed = r.speed;
   const stopping = brake || target * r.speed < 0;
   r.speed = approach(

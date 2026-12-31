@@ -17,6 +17,21 @@
   white-space: nowrap;
 }
 #travel-actions svg { color: #ffda75; }
+#hud:not(.walking) #travel-actions { left: max(var(--edge), env(safe-area-inset-left)); }
+#cruise { margin-right: auto; }
+#travel-actions #cruise[aria-pressed=true] {
+  background: #ffda81;
+  color: #382506;
+  border-color: #ffedbc;
+  font-weight: 600;
+}
+#cruise[aria-pressed=true] svg { color: inherit; }
+#cruise[aria-pressed=true] kbd { border-color: #38250666; }
+.walking #cruise { display: none; }
+@media (max-width: 430px) {
+  #hud:not(.walking) #travel-actions { gap: 5px; }
+  #hud:not(.walking) #travel-actions button { padding-inline: clamp(6px, 5vw - 9px, 12px); gap: 4px; }
+}
 #travel-mode svg > * { display: none; }
 #travel-mode[data-mode="drive"] .drive,
 #travel-mode[data-mode="on-foot"] .on-foot,

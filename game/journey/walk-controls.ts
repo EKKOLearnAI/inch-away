@@ -1,6 +1,7 @@
 import { canBoard, leaveCar, walk, type Walker } from './walking.ts';
 import type { Ride } from '../shared/motion.ts';
 import { companion, durations, type TravelerChoice } from './seating.ts';
+import { cruiseCheck } from './cruise.ts';
 
 function blockedHint(reason: string, touch: boolean) {
   if (reason === '小黄车') return touch ? '小黄车挡住了路，点「上车」' : '小黄车挡住了路，按 E 上车';
@@ -23,6 +24,43 @@ export function walkControls(
   const touch = matchMedia('(pointer:coarse)');
   const actions = document.createElement('div');
   actions.id = 'travel-actions';
+  const pilot = document.createElement('button');
+  pilot.id = 'cruise';
+  pilot.className = 'glass';
+  pilot.setAttribute('aria-keyshortcuts', 'P');
+  pilot.setAttribute('aria-label', '自动巡航');
+  pilot.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M3 18a10 10 0 1 1 18 0M5 8l2 2m5-5v3m7 0-2 2M4 14h2m12 0h2"/>
+    <circle cx="12" cy="15" r="2"/><path d="m13.5 13.5 3-3"/>
+    </svg><span>巡航</span><kbd>P</kbd>`;
+  let cruising = false;
+  let dismissCruise: (() => void) | undefined;
+  function setCruise(active: boolean) {
+    cruising = active;
+    pilot.setAttribute('aria-pressed', String(active));
+    pilot.title = active ? '结束巡航 (P)' : '沿路自动巡航 (P)';
+    dismissCruise?.();
+    dismissCruise = undefined;
+  }
+  setCruise(false);
+  const cruise = {
+    get active() { return cruising; },
+    cancel() { if (cruising) setCruise(false); },
+    toggle() {
+      if (route.menu.open || state.walker) return;
+      if (cruising) {
+        setCruise(false);
+        hint('已退出巡航', 1300);
+      } else {
+        const issue = cruiseCheck(ride, route.lane);
+        if (issue) return hint(issue, 2300);
+        setCruise(true);
+        dismissCruise = hint('自动巡航中 · 转向或踩踏板接管', 2600);
+      }
+      queue();
+    },
+  };
+  pilot.onclick = cruise.toggle;
   const driverKey = 'inch-away.driver';
   try {
     if (localStorage.getItem(driverKey) === 'girl') state.driver = 'girl';
@@ -67,7 +105,7 @@ export function walkControls(
   stick.className = 'glass';
   stick.setAttribute('aria-label', '拖动摇杆行走');
   stick.innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="m45 12 5-5 5 5M45 88l5 5 5-5M12 45l-5 5 5 5M88 45l5 5-5 5"/></svg><i></i>';
-  actions.append(swap, camera, button, hurry);
+  actions.append(pilot, swap, camera, button, hurry);
   hud.append(actions, stick);
   const thumb = stick.querySelector('i');
   let pointer: number | null = null, horizontal = 0, vertical = 0;
@@ -166,6 +204,7 @@ export function walkControls(
   }
   function changeSeats(exchange: boolean) {
     if (route.menu.open || state.walker?.change) return;
+    cruise.cancel();
     if (ride.speed) return hint(exchange ? '请先停车再换人' : '请先停车再下车');
     const p = state.walker;
     if (p && !canBoard(ride, p)) {
@@ -217,8 +256,9 @@ export function walkControls(
   travelerLabel();
   update();
   return {
-    toggle, reset, switchView, switchTraveler,
+    toggle, reset, switchView, switchTraveler, cruise,
     release() {
+      cruise.cancel();
       releaseStick();
       clearBlock();
     },

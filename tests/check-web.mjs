@@ -67,6 +67,9 @@ async function checkWalking(page, mobile) {
   assert.deepEqual(await seats(), ['traveler']);
   await page.keyboard.press('e');
   await page.waitForFunction(() => journey.state.walker && !journey.state.walker.change);
+  assert.ok(await page.locator('#cruise').isHidden());
+  await page.keyboard.press('p');
+  assert.equal(await page.locator('#cruise').getAttribute('aria-pressed'), 'false');
   assert.ok(await page.evaluate(() => !journey.state.cockpit && journey.scene.getObjectByName('麻花辫女孩').scale.x === 1));
   const start = await page.evaluate(() => ({ ...journey.state.walker }));
   assert.ok(start.x > parked.x);
@@ -158,6 +161,100 @@ async function checkWalking(page, mobile) {
   console.log(mobile ? 'Touch' : 'Keyboard', 'two travelers, handoff, camera, movement, hints and re-entry passed', occupied);
 }
 
+async function checkCruise(page, mobile) {
+  const toggle = () => mobile ? page.tap('#cruise') : page.keyboard.press('p');
+  const active = async () => await page.locator('#cruise').getAttribute('aria-pressed') === 'true';
+  const view = () => mobile ? page.tap('#car-view') : page.keyboard.press('v');
+  if (!mobile) {
+    // Exercise the actual controller with the full obstacle index. Simulate
+    // the long drive without waiting for eight minutes of rendered frames.
+    const trips = await page.evaluate(() => {
+      const { road, nearby, state } = journey;
+      return road.itinerary.list.map(({ start }, index) => {
+        const r = { ...state.ride, ...start, speed: 0, steer: 0, follow: start.yaw, blocked: null };
+        let maxError = 0, crossings = 0;
+        for (let i = 0; i < 40000; ++i) {
+          const input = road.cruiseInput(r, road.lane);
+          const z = r.z;
+          road.drive(r, index ? 1 / 30 : [1 / 60, 0.065, 1 / 30][i % 3], input, nearby(r.z));
+          if (z - r.z > 1) crossings++;
+          maxError = Math.max(maxError, Math.abs(r.x - road.lane(r.z)));
+          if (r.blocked || (input.brake && !r.speed)) break;
+        }
+        return { maxError, crossings, gap: r.z - r.limit, speed: r.speed, blocked: r.blocked };
+      });
+    });
+    for (const [index, trip] of trips.entries()) {
+      assert.equal(trip.blocked, null);
+      assert.equal(trip.crossings, trips.length - index - 1);
+      assert.equal(trip.speed, 0);
+      assert.ok(trip.maxError < 0.4 && trip.gap > 0 && trip.gap < 0.7, JSON.stringify(trip));
+    }
+  }
+  await page.evaluate(() => {
+    const pose = journey.road.itinerary.portals.get('#portal-01');
+    setPose(pose.x, pose.z, pose.yaw);
+  });
+  await toggle();
+  assert.ok(await active());
+  await view();
+  await page.waitForFunction(() => journey.state.cockpit && journey.road.itinerary.at(journey.state.ride.z).id === '02');
+  assert.ok(await active());
+  await view();
+  if (mobile) await page.tap('[data-action=left]');
+  else await page.keyboard.press('Space');
+  assert.ok(!await active());
+  await page.evaluate(() => {
+    const { road } = journey;
+    const z = road.itinerary.last.exitZ + 4;
+    setPose(road.lane(z), z);
+  });
+  await toggle();
+  await page.waitForFunction(() => !journey.state.ride.speed && document.querySelector('#notice').textContent.includes('巡航结束'));
+  assert.ok(!await active());
+  await toggle();
+  assert.ok(!await active());
+  await page.evaluate(() => {
+    const { x, z, yaw } = journey.road.itinerary.list[0].start;
+    setPose(x, z, yaw + Math.PI);
+  });
+  await toggle();
+  assert.ok(!await active());
+  await page.evaluate(() => {
+    const { x, z, yaw } = journey.road.itinerary.list[0].start;
+    setPose(x, z, yaw);
+  });
+  await toggle();
+  await page.waitForFunction(() => journey.state.ride.speed > 0);
+  const snapshot = () => page.evaluate(() => ({
+    frame: journey.renderer.info.render.frame, z: journey.state.ride.z, hour: weather.settings.hour,
+  }));
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  const visible = await snapshot();
+  await page.waitForFunction(({ frame, z, hour }) => !document.hidden &&
+    journey.renderer.info.render.frame > frame && journey.state.ride.z < z - 0.5 && weather.settings.hour > hour,
+    visible, { timeout: 5000 });
+  assert.ok(await active());
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  const hidden = await snapshot();
+  await page.waitForTimeout(300);
+  assert.deepEqual(await snapshot(), hidden);
+  assert.ok(await active());
+  await page.evaluate(() => window.dispatchEvent(new Event('pageshow')));
+  await page.waitForFunction(z => inchAway.active && journey.state.ride.z < z - 0.25, hidden.z);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  assert.ok(await active());
+  await toggle();
+  assert.ok(!await active());
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  const stopped = await snapshot();
+  await page.waitForTimeout(250);
+  assert.deepEqual(await snapshot(), stopped);
+  assert.equal(await page.evaluate(() => journey.state.ride.speed), 0);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  console.log(mobile ? 'Touch' : 'Keyboard', 'cruise, portal, takeover, arrival, visible blur and background pause passed');
+}
+
 async function checkDriverView(page) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.keyboard.press('e');
@@ -218,6 +315,7 @@ async function checkPage(page, url, mobile) {
   assert.deepEqual(errors, []);
   assert.ok(await page.evaluate(() => window.sceneReady && window.inchAway.active));
   await checkWalking(page, mobile);
+  await checkCruise(page, mobile);
   const pose = () => page.evaluate(() => ({ ...journey.state.ride }));
   const start = await pose();
   const release = await accelerate(page, mobile);
