@@ -96,6 +96,35 @@ test('落脚与步幅同步。停下和抵住车身时不会连续制造脚印',
   assert.ok(wet.speed > 0 && wet.speed < p.speed);
 });
 
+test('急行只消耗移动中的体力，耗尽后平稳降速，恢复四成才可再次急行', () => {
+  const car = park();
+  const p = leaveCar(flat, car);
+  assert.ok(p);
+  const move = (frames: number, forward: number, hurry: boolean) => {
+    for (let i = 0; i < frames; i++) walk(flat, car, p, 1 / 60, 0, 0, forward, hurry);
+  };
+  move(60, 0, true);
+  assert.equal(p.stamina, 1);
+  move(60, 1, true);
+  assert.ok(p.speed > 1.6 && p.speed <= 1.65 && Math.abs(p.stamina - 0.8) < 1e-6);
+  move(242, 1, true);
+  assert.ok(p.tired && p.stamina < 0.01);
+  move(60, 1, true);
+  assert.ok(p.tired && Math.abs(p.speed - 1.23) < 0.001);
+  move(120, 0, false);
+  assert.ok(!p.tired && p.stamina > 0.4);
+  move(30, 1, true);
+  assert.ok(p.speed > 1.6);
+  move(360, 0, false);
+  assert.equal(p.stamina, 1);
+  const blocked = leaveCar(flat, car);
+  assert.ok(blocked);
+  walk(flat, car, blocked, 1, 0, 1, 0);
+  for (let i = 0; i < 60; i++) walk(flat, car, blocked, 1 / 60, 0, 1, 0, true);
+  assert.equal(blocked.speed, 0);
+  assert.ok(blocked.stamina > 0.99);
+});
+
 test('脚印压进同一片雪，远离车辆后仍能留下印记，回到车边不产生跨区车辙', () => {
   const start = itinerary.list[2];
   const z = -975, x = start.lane(z);

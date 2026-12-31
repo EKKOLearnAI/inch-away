@@ -53,9 +53,9 @@ export function poseTraveler(
   const c = Math.cos(p.yaw), s = Math.sin(p.yaw);
   const hip = 0.365 - 0.054 * sway * sway;
   body.position.y = hip;
-  body.rotation.set(-0.078 * p.stride, -0.109 * sway, 0.043 * sway);
-  head.rotation.set(0.052 * p.stride, 0.067 * sway, -0.028 * sway);
-  scarf.rotation.x = -0.42 - 0.65 * p.stride - 0.21 * sway;
+  body.rotation.set(-0.078 * p.stride - 0.084 * p.haste, -0.109 * sway, 0.043 * sway);
+  head.rotation.set(0.052 * p.stride + 0.06 * p.haste, 0.067 * sway, -0.028 * sway);
+  scarf.rotation.x = -0.42 - 0.65 * p.stride - 0.21 * sway - 0.29 * p.haste;
   for (const { side, arm, leg, shin, boot, contact } of limbs) {
     const t = (cycle + (side > 0 ? 0.5 : 0)) % 1;
     const z = pace * (t < 0.5 ? t * 2 - 0.5 : 0.5 - smooth(0.5, 1, t)) * p.stride;
@@ -73,7 +73,7 @@ export function poseTraveler(
     leg.rotation.x = Math.atan2(-z, down) + Math.atan2(calf * Math.sin(knee), thigh + calf * Math.cos(knee));
     shin.rotation.x = -knee;
     boot.rotation.x = knee - leg.rotation.x - lift * 2;
-    arm.rotation.x = side * sway * 0.53;
+    arm.rotation.x = side * sway * (0.53 + 0.17 * p.haste);
   }
 }
 

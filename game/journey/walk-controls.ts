@@ -10,6 +10,16 @@ export function walkControls(
   const touch = matchMedia('(pointer:coarse)');
   const actions = document.createElement('div');
   actions.id = 'travel-actions';
+  const hurry = document.createElement('button');
+  hurry.className = 'glass';
+  hurry.dataset.action = 'hurry';
+  hurry.title = '按住急行 (Shift)';
+  hurry.setAttribute('aria-keyshortcuts', 'Shift');
+  hurry.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M3 8h11a3 3 0 1 0-3-3M2 12h17a2 2 0 1 0-2-2M5 16h9a3 3 0 1 1-3 3"/>
+    </svg><span>急行</span><kbd>Shift</kbd><i role="meter" aria-label="体力" aria-valuemin="0" aria-valuemax="100"></i>`;
+  const meter = hurry.querySelector('i');
+  const effort = hurry.querySelector('span');
   const button = document.createElement('button');
   button.id = 'travel-mode';
   button.className = 'glass';
@@ -26,7 +36,7 @@ export function walkControls(
   stick.className = 'glass';
   stick.setAttribute('aria-label', '拖动摇杆行走');
   stick.innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="m45 12 5-5 5 5M45 88l5 5 5-5M12 45l-5 5 5 5M88 45l5 5-5 5"/></svg><i></i>';
-  actions.append(button);
+  actions.append(button, hurry);
   hud.append(actions, stick);
   const thumb = stick.querySelector('i');
   let pointer: number | null = null, horizontal = 0, vertical = 0;
@@ -66,6 +76,17 @@ export function walkControls(
   }
   function update() {
     const p = state.walker;
+    if (p) {
+      const percent = Math.round(p.stamina * 100);
+      if (meter.getAttribute('aria-valuenow') !== String(percent)) {
+        meter.setAttribute('aria-valuenow', String(percent));
+        meter.style.transform = 'scaleX(' + p.stamina + ')';
+      }
+      hurry.classList.toggle('resting', p.tired);
+      hurry.classList.toggle('brisk', p.haste > 0.1 && p.speed > 0 && !p.tired);
+      const caption = p.tired ? '恢复' : '急行';
+      if (effort.textContent !== caption) effort.textContent = caption;
+    }
     const mode = !p ? 'on-foot' : canBoard(ride, p) ? 'drive' : 'compass';
     if (button.dataset.mode !== mode) {
       button.dataset.mode = mode;
@@ -99,7 +120,7 @@ export function walkControls(
       state.spin = state.lift = 0;
       state.zoom = 1;
       hud.classList.toggle('walking', !!state.walker);
-      hint(p ? '已上车' : touch.matches ? '拖动摇杆行走 · 滑动画面环顾' : 'WASD 行走 · 拖动环顾');
+      hint(p ? '已上车' : touch.matches ? '摇杆行走 · 按住急行' : 'WASD 行走 · 按住 Shift 急行');
     }
     update();
     queue();
@@ -108,11 +129,11 @@ export function walkControls(
   update();
   return {
     toggle, reset, release,
-    tick(dt: number, right: number, forward: number) {
+    tick(dt: number, right: number, forward: number, brisk: boolean) {
       const p = state.walker;
-      walk(route, ride, p, dt, state.spin, right + horizontal, forward + vertical);
+      walk(route, ride, p, dt, state.spin, right + horizontal, forward + vertical, brisk);
       update();
-      return !!(right || forward || horizontal || vertical || p.stride);
+      return !!(right || forward || horizontal || vertical || p.stride || p.stamina < 1);
     },
   };
 }

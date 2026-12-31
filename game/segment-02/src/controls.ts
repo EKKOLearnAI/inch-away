@@ -93,7 +93,7 @@ export function controls(el, compose, capture, obstacles, route) {
   function clearInput() {
     walking?.release();
     if (state.walker) {
-      state.walker.speed = state.walker.stride = 0;
+      state.walker.speed = state.walker.stride = state.walker.haste = 0;
       state.walker.step = null;
     }
     keys.clear();
@@ -169,7 +169,8 @@ export function controls(el, compose, capture, obstacles, route) {
     const turn = Number(held('left', 'KeyA', 'ArrowLeft')) - Number(held('right', 'KeyD', 'ArrowRight'));
     const brake = keys.has('Space');
     if (state.walker) {
-      const moving = walking.tick(dt, brake ? 0 : -turn, brake ? 0 : Number(gas) - Number(reverse));
+      const moving = walking.tick(dt, brake ? 0 : -turn, brake ? 0 : Number(gas) - Number(reverse),
+        held('hurry', 'ShiftLeft', 'ShiftRight'));
       const rate = compose(state, dt);
       sound(false, state.walker);
       return moving || pointers.size ? motionFps : rate;
@@ -260,7 +261,7 @@ export function controls(el, compose, capture, obstacles, route) {
     if (code === 'KeyC') return centerWheel();
     if (code === 'KeyR') return reset();
     if (
-      !['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'Space'].includes(
+      !['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight'].includes(
         code,
       )
     )

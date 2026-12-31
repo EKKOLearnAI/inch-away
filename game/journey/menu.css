@@ -28,10 +28,23 @@
   border-radius: 5px;
   padding: 1px 5px;
 }
-#travel-actions button:active { background: #475050; }
+#travel-actions button:active, #travel-actions .brisk { background: #475050; }
+#travel-actions [data-action="hurry"] { height: 51px; padding-bottom: 6px; }
+#travel-actions [data-action="hurry"]::before, #travel-actions i {
+  content: "";
+  position: absolute;
+  height: 4px;
+  bottom: 7px;
+  left: 17px;
+  right: 17px;
+  border-radius: 3px;
+  background: #fff2;
+}
+#travel-actions i { transform-origin: left; background: #ffda75; }
+#travel-actions .resting i { background: #fc9169; }
 @media (pointer:coarse), (max-width: 620px) { #travel-actions kbd { display: none; } }
-#walk-stick, .walking .controls { display: none; }
-.walking #travel-actions { bottom: calc(max(5vh, env(safe-area-inset-bottom)) + 24px); }
+#walk-stick, .walking .controls, #hud:not(.walking) [data-action="hurry"] { display: none; }
+.walking #travel-actions { bottom: max(5vh, env(safe-area-inset-bottom)); flex-direction: column; align-items: end; }
 .walking #walk-stick {
   display: grid;
   place-items: center;

@@ -18,6 +18,9 @@ export interface Walker extends Pose {
   distance: number;
   speed: number;
   stride: number;
+  stamina: number;
+  tired: boolean;
+  haste: number;
   step?: Footfall;
   immersion?: number;
   wetSoles?: number;
@@ -59,15 +62,19 @@ export function leaveCar(route: Ground, car: Ride): Walker | null {
     if (blocked(route, car, x, z)) continue;
     const elevation = route.footing(x, z);
     if (Math.abs(elevation - route.footing(car.x, car.z)) > 0.56) continue;
-    return { x, z, yaw: car.yaw, elevation, distance: 0, speed: 0, stride: 0 };
+    return { x, z, yaw: car.yaw, elevation, distance: 0, speed: 0, stride: 0,
+      stamina: 1, tired: false, haste: 0 };
   }
   return null;
 }
 
-export function walk(route: Ground, car: Ride, p: Walker, dt: number, spin: number, right: number, forward: number) {
+export function walk(route: Ground, car: Ride, p: Walker, dt: number, spin: number, right: number, forward: number, hurry = false) {
   const heading = car.follow + spin;
   const length = Math.hypot(right, forward);
-  const travel = Math.min(1, length) * 1.23 * dt * (1 - 0.31 * (p.immersion ?? 0));
+  const brisk = hurry && length > 0 && !p.tired;
+  const paceTarget = brisk ? 1 : 0;
+  p.haste += (paceTarget - p.haste) * (1 - Math.exp(-dt * 10));
+  const travel = Math.min(1, length) * (1.23 + 0.42 * p.haste) * dt * (1 - 0.31 * (p.immersion ?? 0));
   p.step = null;
   const steps = Math.ceil(travel / 0.04);
   const before = p.distance;
@@ -95,6 +102,16 @@ export function walk(route: Ground, car: Ride, p: Walker, dt: number, spin: numb
     }
   }
   p.speed = dt ? (p.distance - before) / dt : 0;
+  // A five-second effort, with a faster recovery at rest. A threshold
+  // keeps the pace steady instead of oscillating when the meter empties.
+  if (brisk && p.speed > 0.001) {
+    p.stamina = Math.max(0, p.stamina - dt / 5);
+    if (!p.stamina) p.tired = true;
+  } else {
+    p.stamina = Math.min(1, p.stamina + dt / (p.speed ? 9 : 6));
+    if (p.stamina >= 0.4) p.tired = false;
+    if (!p.speed) p.haste = 0;
+  }
   p.stride += (Math.min(1, p.speed / 0.7) - p.stride) * (1 - Math.exp(-dt * 19));
   if (p.stride < 0.002) p.stride = 0;
   const index = Math.floor(p.distance / pace);
