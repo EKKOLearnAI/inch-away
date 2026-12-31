@@ -41,7 +41,7 @@ async function checkWalking(page, mobile) {
   await page.waitForFunction(() => journey.state.walker && !journey.state.walker.change);
   assert.ok(await page.evaluate(() => !journey.state.cockpit && journey.scene.getObjectByName('背包小旅人').scale.x === 1));
   assert.ok(!(await page.locator('#car-view').isVisible()));
-  let release;
+  let release, approachCar;
   if (mobile) {
     const cdp = await page.context().newCDPSession(page);
     const b = await page.locator('#walk-stick').boundingBox();
@@ -52,10 +52,19 @@ async function checkWalking(page, mobile) {
     await touch('touchStart', [point, right]);
     await touch('touchMove', [{ ...point, y: point.y - b.height * 0.4 }, right]);
     release = () => touch('touchEnd', []);
+    approachCar = async () => {
+      await touch('touchStart', [point]);
+      await touch('touchMove', [{ ...point, x: point.x + b.width * 0.4 }]);
+      return release;
+    };
   } else {
     await page.keyboard.down('Shift');
     await page.keyboard.down('w');
     release = async () => { await page.keyboard.up('w'); await page.keyboard.up('Shift'); };
+    approachCar = async () => {
+      await page.keyboard.down('d');
+      return () => page.keyboard.up('d');
+    };
   }
   // The longer running stride must actually land before checking its sound.
   await page.waitForFunction(() => journey.state.walker.phase >= 1 && journey.state.walker.speed > 2.24);
@@ -69,12 +78,19 @@ async function checkWalking(page, mobile) {
   assert.equal(await footfalls(), heard, 'No repeated footfalls while standing still');
   const after = await page.evaluate(() => ({ ...journey.state.ride }));
   for (const key of ['x', 'z', 'yaw', 'distance']) assert.equal(after[key], parked[key]);
+  const stop = await approachCar();
+  await page.waitForFunction(() => journey.state.walker.blocked === '小黄车' &&
+    document.querySelector('#notice').style.opacity === '1');
+  assert.match(await page.locator('#notice').innerText(), mobile ? /点「上车」/ : /按 E 上车/);
+  await stop();
+  await page.waitForFunction(() => !journey.state.walker.blocked);
   await change();
   await airborne();
+  assert.equal(await page.locator('#notice').innerText(), '已上车');
   await page.waitForFunction(() => !journey.state.walker && !journey.scene.getObjectByName('背包小旅人').visible);
   assert.ok(await driver());
   assert.ok(await page.locator('[data-action="gas"]').isVisible());
-  console.log(mobile ? 'Touch' : 'Keyboard', 'camera, driver, transformation, stamina, footsteps and re-entry passed');
+  console.log(mobile ? 'Touch' : 'Keyboard', 'camera, driver, transformation, stamina, footsteps, blocked hints and re-entry passed');
 }
 
 async function checkDriverView(page) {

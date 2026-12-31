@@ -18,6 +18,7 @@ export interface Walker extends Pose {
   elevation: number;
   distance: number;
   speed: number;
+  blocked: string | null;
   stride: number;
   stamina: number;
   tired: boolean;
@@ -75,17 +76,19 @@ function clearance(car: Pose, x: number, z: number) {
 export const canBoard = (car: Pose, p: Walker) => clearance(car, p.x, p.z) < 0.78;
 
 const radius = 0.19;
-function blocked(route: Ground, car: Ride, x: number, z: number) {
+function blockedBy(route: Ground, car: Ride, x: number, z: number) {
   const segment = itinerary.at(car.z);
-  if (segment.blockedBy(x, z, 0, [], car.limit) || clearance(car, x, z) < radius) return true;
+  const boundary = segment.blockedBy(x, z, 0, [], car.limit);
+  if (boundary) return boundary;
+  if (clearance(car, x, z) < radius) return '小黄车';
   for (const door of segment.doors) {
     if (Math.abs(z - door.source.z) < 16 && localPoint(door.source, x, z).z * door.sign < radius)
-      return true;
+      return '传送门';
   }
   for (const o of route.nearby(z)) {
-    if ((o.x - x) ** 2 + (o.z - z) ** 2 < (o.r + radius) ** 2) return true;
+    if ((o.x - x) ** 2 + (o.z - z) ** 2 < (o.r + radius) ** 2) return o.name || '障碍物';
   }
-  return false;
+  return null;
 }
 
 export function leaveCar(route: Ground, car: Ride): Walker | null {
@@ -93,10 +96,10 @@ export function leaveCar(route: Ground, car: Ride): Walker | null {
   const c = Math.cos(car.yaw), s = Math.sin(car.yaw);
   for (const [side, along] of [[-1.16, 0], [1.16, 0], [-1, 0.65], [1, 0.65], [0, 1.94], [0, -1.94]]) {
     const x = car.x + side * c + along * s, z = car.z - side * s + along * c;
-    if (blocked(route, car, x, z)) continue;
+    if (blockedBy(route, car, x, z)) continue;
     const elevation = route.footing(x, z);
     if (Math.abs(elevation - route.footing(car.x, car.z)) > 0.56) continue;
-    return { x, z, yaw: car.yaw, elevation, distance: 0, speed: 0, stride: 0,
+    return { x, z, yaw: car.yaw, elevation, distance: 0, speed: 0, blocked: null, stride: 0,
       stamina: 1, tired: false, haste: 0, phase: 0, run: 0 };
   }
   return null;
@@ -111,6 +114,7 @@ export function walk(route: Ground, car: Ride, p: Walker, dt: number, spin: numb
   const drag = 1 - 0.31 * (p.immersion ?? 0);
   const travel = Math.min(1, length) * (walkSpeed + (runSpeed - walkSpeed) * p.haste) * dt * drag;
   p.step = null;
+  p.blocked = null;
   const steps = Math.ceil(travel / 0.04);
   const before = p.distance;
   if (steps) {
@@ -122,18 +126,25 @@ export function walk(route: Ground, car: Ride, p: Walker, dt: number, spin: numb
     // Slide along a bumper or wall. Test the ground in both directions so
     // the player can always retrace a step up or down a bank.
     function step(x: number, z: number) {
-      if (blocked(route, car, x, z)) return false;
+      const hit = blockedBy(route, car, x, z);
+      if (hit) return hit;
       const elevation = route.footing(x, z);
       const distance = Math.hypot(x - p.x, z - p.z);
-      if (Math.abs(elevation - p.elevation) > 0.018 + distance * 0.95) return false;
+      if (Math.abs(elevation - p.elevation) > 0.018 + distance * 0.95)
+        return elevation > p.elevation ? '陡坡' : '陡坎';
       p.distance += distance;
       Object.assign(p, { x, z, elevation });
-      return true;
+      return null;
     }
     for (let i = 0; i < steps; i++) {
-      if (step(p.x + dx, p.z + dz)) continue;
-      if (Math.abs(dx) > 1e-6 && step(p.x + dx, p.z)) continue;
-      if (Math.abs(dz) > 1e-6) step(p.x, p.z + dz);
+      p.blocked = step(p.x + dx, p.z + dz);
+      if (!p.blocked) continue;
+      const start = p.distance;
+      const slideX = Math.abs(dx) > 1e-6 && !step(p.x + dx, p.z);
+      if (!slideX && Math.abs(dz) > 1e-6) step(p.x, p.z + dz);
+      if (p.distance === start) break;
+      // A glancing slide is fine. A tiny drift against a wall still feels stuck.
+      if (p.distance - start >= 0.25 * travel / steps) p.blocked = null;
     }
   }
   p.speed = dt ? (p.distance - before) / dt : 0;

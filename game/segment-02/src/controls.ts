@@ -84,11 +84,18 @@ export function controls(el, compose, capture, obstacles, route) {
   const { queue, stop } = drivingFrames(tick, capture, () => menu?.open);
   const walking = route?.walkControls?.(state, route, queue, clearInput, hint);
 
-  function hint(text) {
+  function hint(text, duration = 4200) {
     clearTimeout(tipTimer);
     notice.textContent = text;
     notice.style.opacity = 1;
-    tipTimer = setTimeout(() => (notice.style.opacity = 0), 4200);
+    const hide = () => (notice.style.opacity = 0);
+    if (duration) tipTimer = setTimeout(hide, duration);
+    return (delay = 0) => {
+      if (notice.textContent !== text) return;
+      clearTimeout(tipTimer);
+      if (delay) tipTimer = setTimeout(hide, delay);
+      else hide();
+    };
   }
   function clearInput() {
     walking?.release();

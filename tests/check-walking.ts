@@ -31,13 +31,49 @@ test('步行绕开车身、障碍物和断崖，移动后仍能原路上车', ()
   const p = leaveCar(route, car);
   assert.ok(p);
   walk(route, car, p, 3, 0, 0, 1);
+  assert.equal(p.blocked, '路桩');
   assert.ok(p.z >= 5.87 && p.z < 5.92 && !canBoard(car, p));
   assert.equal(p.elevation, p.z / 12);
   walk(route, car, p, 3, 0, 0, -1);
+  assert.equal(p.blocked, '陡坎');
   assert.ok(p.z > 8.35 && p.z <= 8.4 && canBoard(car, p));
   walk(route, car, p, 1, 0, 1, 0);
+  assert.equal(p.blocked, '小黄车');
   assert.ok(p.x <= -0.798 && p.x > -0.85);
   assert.deepEqual(car, original);
+});
+
+test('正面受阻保留原因，沿车身斜走、松开方向和转身离开时清除', () => {
+  const car = park(), p = leaveCar(flat, car);
+  assert.ok(p);
+  walk(flat, car, p, 0.6, 0, 1, 0);
+  assert.equal(p.blocked, '小黄车');
+  walk(flat, car, p, 0.15, 0.05, 1, 0);
+  assert.ok(p.speed > 0 && p.blocked === '小黄车');
+  walk(flat, car, p, 0.15, 0, 1, 1);
+  assert.ok(p.speed > 0.8 && !p.blocked);
+  walk(flat, car, p, 0.1, 0, 1, 0);
+  assert.equal(p.blocked, '小黄车');
+  walk(flat, car, p, 0.1, 0, 0, 0);
+  assert.equal(p.blocked, null);
+  walk(flat, car, p, 0.1, 0, 1, 0);
+  assert.equal(p.blocked, '小黄车');
+  walk(flat, car, p, 0.1, 0, -1, 0);
+  assert.equal(p.blocked, null);
+});
+
+test('步行受阻能区分陡坡、林地边缘和海岸深水区', () => {
+  const car = park(), p = leaveCar(flat, car);
+  assert.ok(p);
+  walk({ ...flat, footing: (_, z) => z < 7.9 ? 1 : 0 }, car, p, 0.3, 0, 0, 1);
+  assert.equal(p.blocked, '陡坡');
+  walk(flat, car, p, 10, 0, -1, 0, true);
+  assert.equal(p.blocked, '林地边缘');
+  const coast = vehicleState(itinerary.last.start, itinerary.last.exitZ);
+  const beach = leaveCar(flat, coast);
+  assert.ok(beach);
+  walk(flat, coast, beach, 3, -coast.follow, -1, 0);
+  assert.equal(beach.blocked, '深水区');
 });
 
 test('五个起点均可下车，移动跟随视角，斜向不加速', () => {
@@ -68,6 +104,7 @@ test('只能驾车穿过传送门，步行不会进入两段之间的空白地�
       walk(flat, car, p, 3, 0, 0, sign);
       const gap = localPoint(source, p.x, p.z).z * sign;
       assert.ok(gap >= 0.19 && gap < 0.25, String(gap));
+      assert.equal(p.blocked, '传送门');
     }
   }
 });

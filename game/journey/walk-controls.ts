@@ -1,6 +1,17 @@
 import { canBoard, leaveCar, walk, type Walker } from './walking.ts';
 import type { Ride } from '../shared/motion.ts';
 
+function blockedHint(reason: string, touch: boolean) {
+  if (reason === '小黄车') return touch ? '小黄车挡住了路，点「上车」' : '小黄车挡住了路，按 E 上车';
+  if (reason === '传送门') return '要开车才能穿过传送门';
+  if (reason === '深水区') return '前面水太深了，沿岸走吧';
+  if (reason === '陡坡') return '坡太陡了，试试从旁边绕上去';
+  if (reason === '陡坎') return '前面落差太大，绕路下去吧';
+  if (reason === '路段终点') return '已经走到尽头了，往回走吧';
+  if (reason.endsWith('边缘') || reason === '林间路肩') return '到了' + reason + '，往路中间走吧';
+  return '前面是' + reason + '，试试绕过去';
+}
+
 export function walkControls(
   state: { ride: Ride; walker: Walker | null; spin: number; zoom: number; lift: number; cockpit: boolean },
   route, queue, clearInput, hint,
@@ -48,8 +59,9 @@ export function walkControls(
   hud.append(actions, stick);
   const thumb = stick.querySelector('i');
   let pointer: number | null = null, horizontal = 0, vertical = 0;
+  let dismissBlock: ((delay?: number) => void) | undefined;
 
-  function release() {
+  function releaseStick() {
     pointer = null;
     horizontal = vertical = 0;
     thumb.style.transform = '';
@@ -75,7 +87,7 @@ export function walkControls(
   };
   stick.onpointermove = drag;
   stick.onpointerup = stick.onpointercancel = stick.onlostpointercapture = (e) => {
-    if (pointer === e.pointerId) release();
+    if (pointer === e.pointerId) releaseStick();
   };
   stick.oncontextmenu = (e) => e.preventDefault();
 
@@ -115,7 +127,13 @@ export function walkControls(
     update();
     queue();
   }
+  function clearBlock() {
+    dismissBlock?.();
+    dismissBlock = undefined;
+    if (state.walker) state.walker.blocked = null;
+  }
   function reset() {
+    clearBlock();
     state.walker = null;
     state.cockpit = false;
     hud.classList.remove('walking');
@@ -153,7 +171,11 @@ export function walkControls(
   camera.onclick = switchView;
   update();
   return {
-    toggle, reset, release, switchView,
+    toggle, reset, switchView,
+    release() {
+      releaseStick();
+      clearBlock();
+    },
     tick(dt: number, right: number, forward: number, brisk: boolean) {
       const p = state.walker;
       if (p.change) {
@@ -167,7 +189,14 @@ export function walkControls(
           return true;
         }
       }
+      const previous = p.blocked;
       walk(route, ride, p, dt, state.spin, right + horizontal, forward + vertical, brisk);
+      if (p.blocked && p.blocked !== previous) {
+        dismissBlock = hint(blockedHint(p.blocked, touch.matches), 0);
+      } else if (!p.blocked && dismissBlock) {
+        if (p.speed) clearBlock();
+        else if (previous) dismissBlock(1200);
+      }
       update();
       return !!(right || forward || horizontal || vertical || p.stride || p.stamina < 1);
     },
